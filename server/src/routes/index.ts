@@ -42,9 +42,9 @@ import {
 import {
   blockSlotSchema, bookingRequestSchema, createPaymentOrderSchema, emailOtpResendSchema,
   accountCodeSchema, accountEmailRequestSchema, accountNameSchema, accountPasswordSchema, accountPhoneRequestSchema,
-  deleteAccountSchema, emailOtpVerifySchema, emptyBodySchema, favoriteSchema, forgotPasswordSchema, googleLoginSchema, googleRegistrationSchema,
+  consentTypeSchema, deleteAccountSchema, emailOtpVerifySchema, emptyBodySchema, favoriteSchema, forgotPasswordSchema, googleLoginSchema, googleRegistrationSchema,
   listingSchema, listingStatusSchema, loginSchema, payoutDetailsUpdateSchema, payoutProfileSchema,
-  notificationPrefsSchema, privacyPrefsSchema, profileSchema, reportSchema, resetPasswordSchema, reviewSchema, reviewReportSchema, signupSchema,
+  notificationPrefsSchema, privacyPrefsSchema, profileSchema, pushTokenSchema, reportSchema, resetPasswordSchema, reviewSchema, reviewReportSchema, signupSchema,
   faqFeedbackSchema,
   supportTicketSchema, ticketReplySchema, userReportSchema,
   vehicleSchema, vehicleCheckSchema, arrivalCodeSchema, verifyPaymentSchema,
@@ -96,7 +96,11 @@ r.post("/account/phone/confirm", authenticate, rateLimit("account-phone", positi
 r.post("/account/password", authenticate, rateLimit("account-password", positiveIntEnv("RATE_LIMIT_ACCOUNT_PASSWORD", 5), positiveIntEnv("RATE_LIMIT_ACCOUNT_PASSWORD_WINDOW_MS", 15 * 60_000, 86_400_000)), validate(accountPasswordSchema), a(account.password));
 r.post("/account/sessions/revoke", authenticate, rateLimit("account-sessions", positiveIntEnv("RATE_LIMIT_ACCOUNT_SESSIONS", 5), positiveIntEnv("RATE_LIMIT_ACCOUNT_SESSIONS_WINDOW_MS", 15 * 60_000, 86_400_000)), validate(emptyBodySchema), a(account.sessions));
 r.put("/account/notifications", authenticate, rateLimit("account-notifications", positiveIntEnv("RATE_LIMIT_ACCOUNT_NOTIFICATIONS", 30), positiveIntEnv("RATE_LIMIT_ACCOUNT_NOTIFICATIONS_WINDOW_MS", 10 * 60_000, 86_400_000)), validate(notificationPrefsSchema), a(account.notifications));
+r.post("/account/push-token", authenticate, rateLimit("account-push", positiveIntEnv("RATE_LIMIT_ACCOUNT_PUSH", 20), positiveIntEnv("RATE_LIMIT_ACCOUNT_PUSH_WINDOW_MS", 10 * 60_000, 86_400_000)), validate(pushTokenSchema), a(account.pushToken));
 r.put("/account/privacy", authenticate, rateLimit("account-privacy", positiveIntEnv("RATE_LIMIT_ACCOUNT_PRIVACY", 20), positiveIntEnv("RATE_LIMIT_ACCOUNT_PRIVACY_WINDOW_MS", 10 * 60_000, 86_400_000)), validate(privacyPrefsSchema), a(account.privacy));
+r.get("/account/consent", authenticate, a(account.consent));
+r.post("/account/consent/accept", authenticate, rateLimit("account-consent", positiveIntEnv("RATE_LIMIT_ACCOUNT_CONSENT", 30), positiveIntEnv("RATE_LIMIT_ACCOUNT_CONSENT_WINDOW_MS", 10 * 60_000, 86_400_000)), validate(consentTypeSchema), a(account.acceptConsent));
+r.post("/account/consent/withdraw", authenticate, rateLimit("account-consent", positiveIntEnv("RATE_LIMIT_ACCOUNT_CONSENT", 30), positiveIntEnv("RATE_LIMIT_ACCOUNT_CONSENT_WINDOW_MS", 10 * 60_000, 86_400_000)), validate(consentTypeSchema), a(account.withdrawConsent));
 r.get("/account/export", authenticate, rateLimit("account-export", positiveIntEnv("RATE_LIMIT_ACCOUNT_EXPORT", 5), positiveIntEnv("RATE_LIMIT_ACCOUNT_EXPORT_WINDOW_MS", 15 * 60_000, 86_400_000)), a(account.download));
 r.delete("/account/photo", authenticate, rateLimit("account-photo", positiveIntEnv("RATE_LIMIT_ACCOUNT_PHOTO", 10), positiveIntEnv("RATE_LIMIT_ACCOUNT_PHOTO_WINDOW_MS", 10 * 60_000, 86_400_000)), a(account.removePhoto));
 r.get("/account/security", authenticate, a(account.security));
@@ -120,6 +124,7 @@ r.get("/platform/notice", a(async (req, res) => {
 r.get("/parking/search", a(parking.search));
 r.get("/parking/areas", parking.knownAreas);
 r.get("/parking/places/suggest", rateLimit("places-suggest", 40, 60_000), a(parking.suggestPlaces));
+r.get("/parking/places/details", rateLimit("places-details", 40, 60_000), a(parking.placeDetails));
 r.get("/parking/stats", a(parking.stats));
 r.get("/parking/:id/quote", a(parking.quote));
 r.get("/parking/:id", maybeAuthenticate, a(parking.detail));
@@ -136,6 +141,7 @@ r.post("/payments/verify", authenticate, rateLimit("pay-verify", positiveIntEnv(
 r.post("/payments/mock-confirm", authenticate, a(payments.mockConfirm));
 r.post("/payments/webhook", rateLimit("webhook", positiveIntEnv("RATE_LIMIT_WEBHOOK", WEBHOOK_RATE_LIMIT), positiveIntEnv("RATE_LIMIT_WEBHOOK_WINDOW_MS", WEBHOOK_RATE_WINDOW_MS, 86_400_000), { key: ipKey, audit: "payment" }), a(payments.webhook));
 r.get("/payments", authenticate, a(payments.listMine));
+r.get("/payments/:id/receipt", authenticate, a(payments.receipt));
 
 // ---- Reviews / favorites / reports / notifications
 r.get("/reviews/pending", authenticate, a(engagement.pendingReviews));

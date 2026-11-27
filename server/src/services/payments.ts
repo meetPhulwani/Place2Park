@@ -65,7 +65,11 @@ export async function createPaymentOrder(bookingId: string, amountPaise: number)
 }
 
 /** Create or reuse a Razorpay order for a PENDING booking. Amount always comes from MongoDB. */
-export async function createOrReusePaymentOrder(userId: string, bookingId: string): Promise<PaymentOrder> {
+export async function createOrReusePaymentOrder(
+  userId: string,
+  bookingId: string,
+  options: { renewOrder?: boolean } = {}
+): Promise<PaymentOrder> {
   if (!razorpayConfigured()) {
     throw new ApiError(503, "Razorpay isn't configured. Set RAZORPAY_KEY_ID and RAZORPAY_KEY_SECRET.");
   }
@@ -75,6 +79,16 @@ export async function createOrReusePaymentOrder(userId: string, bookingId: strin
   await reconcileExpiredPaymentHolds({}, expiredIds);
   const booking = await Booking.findById(bookingId);
   if (!booking || String(booking.userId) !== userId) throw new ApiError(404, "Booking not found.");
+  try {
+    const { assertCanBook } = await import("./consent.js");
+    await assertCanBook(userId);
+  } catch (error) {
+    if (booking.status === "PENDING") {
+      booking.status = "CANCELLED";
+      await booking.save();
+    }
+    throw error;
+  }
   if (booking.status !== "PENDING") throw new ApiError(409, "This booking isn't awaiting payment.");
   let payment = await Payment.findOne({ bookingId: booking._id });
   if (booking.expiresAt && booking.expiresAt.getTime() <= Date.now()) {
@@ -89,7 +103,14 @@ export async function createOrReusePaymentOrder(userId: string, bookingId: strin
   if (payment?.status === "PAID") throw new ApiError(409, "This booking is already paid.");
 
   const amount = booking.totalAmount;
-  if (payment?.provider === "RAZORPAY" && payment.orderId && payment.status === "CREATED") {
+  if (options.renewOrder && payment?.provider === "RAZORPAY" && payment.orderId && payment.status === "CREATED") {
+    await cancelUnpaidRazorpayOrder(payment.orderId);
+    payment.orderId = "";
+    payment.paymentId = "";
+    payment.signature = "";
+    payment.status = "CREATED";
+    await payment.save();
+  } else if (payment?.provider === "RAZORPAY" && payment.orderId && payment.status === "CREATED") {
     return {
       provider: "RAZORPAY",
       orderId: payment.orderId,

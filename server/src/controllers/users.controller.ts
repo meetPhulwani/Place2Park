@@ -51,14 +51,8 @@ export async function updateProfile(req: AuthedRequest, res: Response) {
   res.json({ success: true, data: { user: user!.toJSON() } });
 }
 
-export async function becomeHost(req: AuthedRequest, res: Response) {
-  const user = await User.findById(req.userId);
-  if (!user) throw new ApiError(404, "Account not found.");
-  if (user.role === "DRIVER") {
-    user.role = "BOTH";
-    await user.save();
-  }
-  res.json({ success: true, data: { user: user.toJSON() } });
+export async function becomeHost(_req: AuthedRequest, _res: Response) {
+  throw new ApiError(403, "Account type is chosen when the account is created.");
 }
 
 export async function listVehicles(req: AuthedRequest, res: Response) {

@@ -1,12 +1,12 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, View } from "react-native";
 import { Redirect, router } from "expo-router";
 import { ApiRequestError } from "../../src/api/client";
 import { AuthScreen } from "../../src/components/auth-screen";
 import { Button } from "../../src/components/button";
 import { Notice } from "../../src/components/notice";
 import { TextLink } from "../../src/components/legal-links";
-import { colors } from "../../src/constants/theme";
+import { ConsentChecks } from "../../src/components/consent-checks";
+import { RolePicker } from "../../src/components/role-picker";
 import { createSubmitLock } from "../../src/lib/submit-lock";
 import { useAuth } from "../../src/services/auth-context";
 import type { SignupInput } from "../../src/types/auth";
@@ -21,6 +21,8 @@ const ROLES: { id: SignupInput["role"]; label: string }[] = [
 export default function GoogleRoleScreen() {
   const { state, completeGoogle, cancelChallenge } = useAuth();
   const [role, setRole] = useState<SignupInput["role"]>("DRIVER");
+  const [acceptTerms, setAcceptTerms] = useState(false);
+  const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
 
@@ -28,11 +30,15 @@ export default function GoogleRoleScreen() {
   if (state.status !== "google-role") return <Redirect href="/(auth)/login" />;
 
   async function onSubmit() {
+    if (!acceptTerms || !acceptPrivacy) {
+      setError("Accept the Terms & Conditions and acknowledge the Privacy Policy.");
+      return;
+    }
     setError(null);
     await submitLock(async () => {
       setLoading(true);
       try {
-        await completeGoogle(role);
+        await completeGoogle(role, { acceptTerms, acceptPrivacy });
         router.replace("/(app)");
       } catch (err) {
         setError(err instanceof ApiRequestError ? err.message : "Google sign-in could not be finished.");
@@ -45,22 +51,8 @@ export default function GoogleRoleScreen() {
   return (
     <AuthScreen title="Choose your account" copy={`Finish Google sign-in for ${state.registration.maskedEmail}.`}>
       <Notice message={error} />
-      <View style={styles.roles}>
-        {ROLES.map((item) => {
-          const selected = item.id === role;
-          return (
-            <Pressable
-              key={item.id}
-              accessibilityRole="button"
-              accessibilityState={{ selected }}
-              onPress={() => setRole(item.id)}
-              style={[styles.role, selected && styles.roleSelected]}
-            >
-              <Text style={[styles.roleLabel, selected && styles.roleLabelSelected]}>{item.label}</Text>
-            </Pressable>
-          );
-        })}
-      </View>
+      <RolePicker value={role} options={ROLES} onChange={setRole} />
+      <ConsentChecks terms={acceptTerms} privacy={acceptPrivacy} onTerms={setAcceptTerms} onPrivacy={setAcceptPrivacy} />
       <Button label="Continue" loading={loading} onPress={() => void onSubmit()} />
       <TextLink
         label="Cancel"
@@ -73,18 +65,3 @@ export default function GoogleRoleScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  roles: { flexDirection: "row", gap: 8 },
-  role: {
-    flex: 1,
-    minHeight: 44,
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: colors.line,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  roleSelected: { borderColor: colors.blue, backgroundColor: colors.blue },
-  roleLabel: { color: colors.midnight, fontWeight: "700" },
-  roleLabelSelected: { color: colors.white },
-});

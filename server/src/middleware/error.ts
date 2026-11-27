@@ -4,9 +4,13 @@ import { isProd } from "../config/env.js";
 /** Operational error with an HTTP status; message is safe to show users. */
 export class ApiError extends Error {
   status: number;
-  constructor(status: number, message: string) {
+  code?: string;
+  details?: Record<string, unknown>;
+  constructor(status: number, message: string, code?: string, details?: Record<string, unknown>) {
     super(message);
     this.status = status;
+    this.code = code;
+    this.details = details;
   }
 }
 
@@ -16,7 +20,11 @@ export function notFoundHandler(_req: Request, res: Response) {
 
 export function errorHandler(err: unknown, _req: Request, res: Response, _next: NextFunction) {
   if (err instanceof ApiError) {
-    res.status(err.status).json({ success: false, message: err.message });
+    res.status(err.status).json({
+      success: false,
+      message: err.message,
+      ...(err.code ? { code: err.code, details: err.details ?? {} } : {}),
+    });
     return;
   }
   const name = (err as { name?: string } | undefined)?.name;

@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { Pressable, StyleSheet, TextInput, View } from "react-native";
-import { colors } from "../constants/theme";
+import { colors, fonts, layout } from "../constants/theme";
 import { digitsOnly } from "../lib/otp";
 
 type CodeField = { focus: () => void };
@@ -59,16 +59,25 @@ export function OtpInput({ value, onChange, disabled }: { value: string; onChang
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", gap: 8, justifyContent: "space-between" },
+  row: { flexDirection: "row", gap: layout.tight, justifyContent: "space-between", alignSelf: "stretch" },
   box: {
     flex: 1,
-    minHeight: 56,
-    borderRadius: 14,
+    minHeight: layout.control,
+    borderRadius: layout.controlRadius,
     borderWidth: 1,
-    borderColor: colors.line,
+    borderColor: colors.border,
     backgroundColor: colors.white,
     alignItems: "center",
     justifyContent: "center",
   },
-  digit: { width: "100%", textAlign: "center", fontSize: 22, fontWeight: "700", color: colors.midnight },
+  digit: {
+    width: "100%",
+    textAlign: "center",
+    fontSize: 22,
+    lineHeight: 28,
+    fontFamily: fonts.semibold,
+    color: colors.charcoal,
+    includeFontPadding: false,
+    paddingVertical: 0,
+  },
 });

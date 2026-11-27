@@ -99,10 +99,10 @@ async function occupySlot(start: Date, end: Date) {
   });
 }
 
-function captureWebhook(orderId: string, paymentId: string, amount = 7350) {
+function captureWebhook(orderId: string, paymentId: string, amount: number | string = 7350, currency = "INR") {
   const raw = JSON.stringify({
     event: "payment.captured",
-    payload: { payment: { entity: { id: paymentId, order_id: orderId, amount, currency: "INR" } } },
+    payload: { payment: { entity: { id: paymentId, order_id: orderId, amount, currency } } },
   });
   return {
     raw,
@@ -457,5 +457,127 @@ describe("cancel unpaid Razorpay orders", () => {
     });
     assert.deepEqual(attempts, [orderId, orderId]);
     assert.equal((await Payment.findOne({ bookingId: booking._id }))?.orderCancelStatus, "cancelled");
+  });
+
+  it("refunds a mismatched captured amount and does not confirm the booking", async () => {
+    const { booking, orderId } = await seedHold({ amount: 7350 });
+    const calls: number[] = [];
+    const { req } = captureWebhook(orderId, "pay_mismatch_amount", 100);
+    const res = jsonRes();
+    await webhook(req, res, {
+      notify: async () => undefined,
+      refundPayment: async (_id, amount) => {
+        calls.push(amount);
+        return { refundId: "rfnd_mismatch", processed: true };
+      },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(calls, [100]);
+    const fresh = await Booking.findById(booking._id);
+    assert.notEqual(fresh?.status, "CONFIRMED");
+    const payment = await Payment.findOne({ bookingId: booking._id });
+    assert.equal(payment?.status, "REFUNDED");
+    assert.equal(payment?.refundAmount, 100);
+    assert.equal(payment?.reconciliationReason, "AMOUNT_MISMATCH");
+    assert.equal(payment?.capturedAmount, 100);
+    assert.equal(JSON.stringify(payment?.toJSON()).includes("pay_mismatch_amount"), true);
+  });
+
+  it("refunds a currency mismatch for the captured amount", async () => {
+    const { booking, orderId } = await seedHold({ amount: 7350 });
+    const calls: number[] = [];
+    const { req } = captureWebhook(orderId, "pay_mismatch_currency", 7350, "USD");
+    const res = jsonRes();
+    await webhook(req, res, {
+      notify: async () => undefined,
+      refundPayment: async (_id, amount) => {
+        calls.push(amount);
+        return { refundId: "rfnd_currency", processed: true };
+      },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.deepEqual(calls, [7350]);
+    assert.notEqual((await Booking.findById(booking._id))?.status, "CONFIRMED");
+    const payment = await Payment.findOne({ bookingId: booking._id });
+    assert.equal(payment?.reconciliationReason, "CURRENCY_MISMATCH");
+    assert.equal(payment?.capturedCurrency, "USD");
+  });
+
+  it("refunds one mismatched capture when the webhook is delivered twice", async () => {
+    const { orderId } = await seedHold({ amount: 7350 });
+    let calls = 0;
+    const deps = {
+      notify: async () => undefined,
+      refundPayment: async () => {
+        calls += 1;
+        return { refundId: "rfnd_mismatch_dup", processed: true };
+      },
+    };
+    const first = captureWebhook(orderId, "pay_mismatch_dup", 50);
+    const second = captureWebhook(orderId, "pay_mismatch_dup", 50);
+    await webhook(first.req, jsonRes(), deps);
+    await webhook(second.req, jsonRes(), deps);
+    assert.equal(calls, 1);
+  });
+
+  it("records an unreadable capture for review and does not refund a guessed amount", async () => {
+    const { booking, orderId } = await seedHold({ amount: 7350 });
+    let calls = 0;
+    const { req } = captureWebhook(orderId, "pay_unreadable", "nope");
+    const res = jsonRes();
+    await webhook(req, res, {
+      notify: async () => undefined,
+      refundPayment: async () => {
+        calls += 1;
+        return { refundId: "rfnd_should_not", processed: true };
+      },
+    });
+    assert.equal(res.statusCode, 200);
+    assert.equal(calls, 0);
+    assert.equal((await Booking.findById(booking._id))?.status, "PENDING");
+    const payment = await Payment.findOne({ bookingId: booking._id });
+    assert.equal(payment?.reconciliationStatus, "MANUAL_REVIEW");
+    assert.equal(payment?.reconciliationReason, "UNREADABLE_CAPTURE");
+    assert.notEqual(payment?.status, "REFUNDED");
+  });
+
+  it("does not refund a confirmed booking when a later capture amount disagrees", async () => {
+    const { booking, orderId } = await seedHold({ amount: 7350 });
+    await Booking.updateOne({ _id: booking._id }, { $set: { status: "CONFIRMED" }, $unset: { expiresAt: 1 } });
+    await Payment.updateOne({ bookingId: booking._id }, { $set: { status: "PAID", paymentId: "pay_original" } });
+    let calls = 0;
+    const { req } = captureWebhook(orderId, "pay_original", 1);
+    await webhook(req, jsonRes(), {
+      notify: async () => undefined,
+      refundPayment: async () => {
+        calls += 1;
+        return { refundId: "rfnd_confirmed", processed: true };
+      },
+    });
+    assert.equal(calls, 0);
+    assert.equal((await Booking.findById(booking._id))?.status, "CONFIRMED");
+    const payment = await Payment.findOne({ bookingId: booking._id });
+    assert.equal(payment?.status, "PAID");
+    assert.equal(payment?.reconciliationStatus, "MANUAL_REVIEW");
+    assert.equal(payment?.paymentId, "pay_original");
+  });
+
+  it("does not create another refund when the mismatched payment is already refunded", async () => {
+    const { booking, orderId } = await seedHold({ amount: 7350 });
+    await Payment.updateOne(
+      { bookingId: booking._id },
+      { $set: { status: "REFUNDED", refundStatus: "PROCESSED", refundId: "rfnd_done", paymentId: "pay_done" } }
+    );
+    let calls = 0;
+    const { req } = captureWebhook(orderId, "pay_done", 100);
+    await webhook(req, jsonRes(), {
+      notify: async () => undefined,
+      refundPayment: async () => {
+        calls += 1;
+        return { refundId: "rfnd_again", processed: true };
+      },
+    });
+    assert.equal(calls, 0);
+    assert.equal((await Payment.findOne({ bookingId: booking._id }))?.refundId, "rfnd_done");
   });
 });

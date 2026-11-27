@@ -1,6 +1,6 @@
 import { Pressable, StyleSheet, Text } from "react-native";
 import * as Linking from "expo-linking";
-import { colors } from "../constants/theme";
+import { colors, fonts } from "../constants/theme";
 
 const TERMS = "https://www.place2park.me/terms-and-conditions";
 const PRIVACY = "https://www.place2park.me/privacy-policy";
@@ -30,7 +30,7 @@ export function TextLink({ label, onPress }: { label: string; onPress: () => voi
 }
 
 const styles = StyleSheet.create({
-  copy: { color: colors.muted, fontSize: 13, lineHeight: 20, textAlign: "center" },
-  link: { color: colors.blue, fontWeight: "700" },
-  hit: { minHeight: 44, alignItems: "center", justifyContent: "center" },
+  copy: { color: colors.muted, fontFamily: fonts.regular, fontSize: 13, lineHeight: 20, textAlign: "center", alignSelf: "stretch" },
+  link: { color: colors.blue, fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
+  hit: { minHeight: 44, alignItems: "center", justifyContent: "center", alignSelf: "stretch" },
 });

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiRequestError } from "../api/client";
 import { locationAccess, locationFailureMessage, settingsHint } from "./location-access";
-import { amenityLabels, greeting, homeSections, listPhase, markersFor, parseListingDetail, parseSearchPayload, selectedListing, validCoordinate } from "./listings";
+import { amenityLabels, formatDistance, greeting, homeSections, listPhase, markersFor, nearbyListingPath, nearbyListings, parseListingDetail, parseSearchPayload, selectedListing, validCoordinate } from "./listings";
 import { formatHourlyPrice } from "./money";
 import { applyReturnedSort, createRecentSearches, createSearchDebounce, parsePredictions, searchQuery } from "./search";
 import type { SpaceSummary } from "../types/listing";
@@ -35,19 +35,15 @@ const space = (overrides: Partial<SpaceSummary> = {}): SpaceSummary => ({
 describe("seeker home", () => {
   it("greets the signed-in person and recommends only rated spaces that are not already in the top row", () => {
     assert.equal(greeting("Asha Mehta", 9), "Good morning, Asha");
-    const sections = homeSections(
-      [
-        space({ id: "a", ratingCount: 0 }),
-        space({ id: "b", ratingCount: 0 }),
-        space({ id: "c", ratingCount: 0 }),
-        space({ id: "d", ratingCount: 3, ratingAvg: 5 }),
-      ],
-      [space({ id: "saved" })]
-    );
+    const sections = homeSections([
+      space({ id: "a", ratingCount: 0 }),
+      space({ id: "b", ratingCount: 0 }),
+      space({ id: "c", ratingCount: 0 }),
+      space({ id: "d", ratingCount: 3, ratingAvg: 5 }),
+    ]);
     assert.equal(sections.nearby.length, 4);
     assert.deepEqual(sections.recommended.map((item) => item.id), ["d"]);
-    assert.equal(sections.saved[0]?.id, "saved");
-    assert.equal(homeSections([space({ ratingCount: 0 })], []).recommended.length, 0);
+    assert.equal(homeSections([space({ ratingCount: 0 })]).recommended.length, 0);
   });
 });
 
@@ -57,20 +53,29 @@ describe("location permission", () => {
     assert.equal(locationAccess("denied", true), "denied");
     assert.equal(locationAccess("denied", false), "blocked");
     assert.match(settingsHint("blocked") ?? "", /settings/);
+    assert.match(settingsHint("denied") ?? "", /not allowed/);
+    assert.match(settingsHint("unavailable") ?? "", /turned off/);
     assert.match(locationFailureMessage(new Error("Location services are disabled")), /turned off/);
+    assert.match(locationFailureMessage(new Error("location timeout")), /timed out/);
   });
 });
 
 describe("search", () => {
-  it("parses listing suggestions and keeps recent searches", () => {
+  it("parses listing suggestions and keeps recent string searches", () => {
     const predictions = parsePredictions({
       predictions: [
         { id: "listing:Bandra:19:72", mainText: "Bandra", secondaryText: "Mumbai", lat: 19.05, lng: 72.83, source: "listing" },
+        { id: "google:ChIJ", placeId: "ChIJ", mainText: "Shivaji Park", secondaryText: "Dadar, Mumbai", source: "google", category: "Park" },
         { id: "bad", mainText: "Nope" },
       ],
     });
-    assert.equal(predictions.length, 1);
+    assert.equal(predictions.length, 2);
     assert.equal(predictions[0]?.mainText, "Bandra");
+    assert.equal(predictions[0]?.lat, 19.05);
+    assert.equal(predictions[0]?.lng, 72.83);
+    assert.equal(predictions[1]?.placeId, "ChIJ");
+    assert.equal(predictions[1]?.lat, undefined);
+    assert.equal(predictions[1]?.category, "Park");
     const recent = createRecentSearches();
     recent.add("Bandra");
     recent.add("bandra");
@@ -115,6 +120,11 @@ describe("search", () => {
     assert.equal(params.get("covered"), "true");
     assert.equal(params.get("vehicleType"), "CAR");
     assert.equal(params.get("sort"), null);
+    const nearby = new URLSearchParams(searchQuery({ lat: 19.05, lng: 72.83, sort: "closest", maxDistanceKm: 12 }));
+    assert.equal(nearby.get("lat"), "19.05");
+    assert.equal(nearby.get("lng"), "72.83");
+    assert.equal(nearby.get("sort"), "closest");
+    assert.equal(nearby.get("maxDistanceKm"), "12");
     assert.equal(params.has("minPrice"), false);
     const sorted = applyReturnedSort([space({ id: "low", pricePerHour: 1000 }), space({ id: "high", pricePerHour: 9000 })], "highest-price");
     assert.equal(sorted[0]?.id, "high");
@@ -130,13 +140,31 @@ describe("listings", () => {
     });
     assert.equal(parsed.results.length, 2);
     assert.equal(parsed.results[1]?.latitude, null);
-    assert.equal(markersFor(parsed.results).length, 1);
+    const marker = markersFor(parsed.results)[0];
+    assert.equal(marker?.priceLabel, "₹50");
+    assert.equal(marker?.available, null);
+    assert.equal(markersFor([space({ available: false })])[0]?.available, false);
     assert.equal(selectedListing(parsed.results, "space-1")?.title, "Shaded bay");
     assert.equal(selectedListing(parsed.results, "missing"), null);
     assert.equal(validCoordinate(0, 0), false);
     assert.match(formatHourlyPrice(5000), /50/);
     assert.match(formatHourlyPrice(5000), /\/hr$/);
     assert.deepEqual(amenityLabels(space()), ["Covered", "CCTV", "Verified"]);
+  });
+
+  it("sorts nearby parking and drops invalid or unavailable rows", () => {
+    const rows = nearbyListings([
+      space({ id: "far", distanceKm: 8, latitude: 19.2, longitude: 72.9 }),
+      space({ id: "near", distanceKm: 0.4, latitude: 19.06, longitude: 72.84 }),
+      space({ id: "missing", latitude: null, longitude: null, distanceKm: 0.1 }),
+      space({ id: "busy", distanceKm: 0.2, latitude: 19.07, longitude: 72.85, available: false }),
+    ]);
+    assert.deepEqual(rows.map((item) => item.id), ["near", "far"]);
+    assert.equal(nearbyListings([]).length, 0);
+    assert.equal(formatDistance(0.42), "420 m");
+    assert.equal(formatDistance(1.2), "1.2 km");
+    assert.equal(nearbyListingPath("near"), "/(app)/listing/near");
+    assert.equal(listPhase("error", 0), "error");
   });
 
   it("shows loading, empty, and error phases", () => {

@@ -1,8 +1,8 @@
 import type { NextFunction, Request, Response } from "express";
-import { Booking, Payment } from "../models/index.js";
+import { Booking, ParkingSpace, Payment } from "../models/index.js";
 import type { AuthedRequest } from "../middleware/auth.js";
 import { ApiError } from "../middleware/error.js";
-import { failBookingPayment, settleCapturedPayment, type CaptureSettlementDeps } from "../services/bookings.js";
+import { failBookingPayment, reconcileMismatchedCapture, settleCapturedPayment, type CaptureSettlementDeps } from "../services/bookings.js";
 import {
   applyRefundEvent,
   captureMatchesStored,
@@ -12,6 +12,8 @@ import {
   verifyWebhookSignature,
 } from "../services/payments.js";
 import { applyRouteTransferEvent } from "../services/payouts.js";
+import { publicPaymentHistory } from "../utils/privacy.js";
+import { receiptEligible } from "../utils/receipts.js";
 
 type PaymentRequestDeps = CaptureSettlementDeps & {
   fetchPayment?: (paymentId: string) => Promise<{ amount?: unknown; currency?: unknown }>;
@@ -44,7 +46,8 @@ function publicOrder(order: {
 /** Create or reuse a Razorpay order for the caller's PENDING booking. */
 export async function createOrder(req: AuthedRequest, res: Response) {
   const bookingId = typeof req.body?.bookingId === "string" ? req.body.bookingId : "";
-  const order = await createOrReusePaymentOrder(req.userId, bookingId);
+  const renewOrder = req.body?.renewOrder === true;
+  const order = await createOrReusePaymentOrder(req.userId, bookingId, { renewOrder });
   res.status(201).json({ success: true, data: publicOrder(order) });
 }
 
@@ -77,7 +80,23 @@ export async function verify(
       if (err instanceof ApiError) throw err;
       throw new ApiError(503, "We couldn't verify that payment. Try again shortly.");
     }
-    if (!captureMatchesStored(payment, captured)) throw new ApiError(400, "Payment verification failed.");
+    if (!captureMatchesStored(payment, captured)) {
+      const settled = await reconcileMismatchedCapture(
+        payment,
+        { id: razorpayPaymentId, amount: captured.amount, currency: captured.currency },
+        requestDeps
+      );
+      res.json({
+        success: true,
+        data: {
+          bookingId: String(booking._id),
+          alreadyPaid: false,
+          refunded: settled.refunded,
+          refundStatus: settled.refundStatus,
+        },
+      });
+      return;
+    }
   }
 
   const settled = await settleCapturedPayment(
@@ -146,7 +165,7 @@ export async function webhook(req: Request, res: Response, deps: PaymentRequestD
     if (payment) {
       if ((event.event === "payment.captured" || event.event === "order.paid") && entity.id) {
         if (!captureMatchesStored(payment, entity)) {
-          console.warn(JSON.stringify({ event: "payment_amount_mismatch", bookingId: String(payment.bookingId) }));
+          await reconcileMismatchedCapture(payment, entity, settlementDeps(deps));
         } else {
           await settleCapturedPayment(String(payment.bookingId), entity.id, undefined, settlementDeps(deps));
         }
@@ -157,8 +176,34 @@ export async function webhook(req: Request, res: Response, deps: PaymentRequestD
   res.json({ success: true });
 }
 
+export async function receipt(req: AuthedRequest, res: Response) {
+  const payment = await Payment.findById(req.params.id);
+  if (!payment) throw new ApiError(404, "Receipt not found.");
+  const booking = await Booking.findOne({ _id: payment.bookingId, userId: req.userId });
+  if (!booking) throw new ApiError(404, "Receipt not found.");
+  if (!receiptEligible(booking.status, payment.status, payment.refundStatus ?? null)) {
+    throw new ApiError(409, "A receipt is available after the booking is completed.");
+  }
+  const space = await ParkingSpace.findById(booking.spaceId).select("title");
+  res.json({
+    success: true,
+    data: {
+      receipt: {
+        bookingCode: booking.code,
+        spaceTitle: space?.title ?? "",
+        start: booking.start,
+        parkingFee: booking.baseAmount,
+        serviceFee: booking.serviceFee,
+        totalAmount: booking.totalAmount,
+        paymentStatus: payment.status,
+        refundStatus: payment.refundStatus,
+      },
+    },
+  });
+}
+
 export async function listMine(req: AuthedRequest, res: Response) {
-  const bookings = await Booking.find({ userId: req.userId }).select("_id code spaceId").populate("spaceId", "title");
+  const bookings = await Booking.find({ userId: req.userId }).select("_id code spaceId status start baseAmount serviceFee totalAmount").populate("spaceId", "title");
   const payments = await Payment.find({ bookingId: { $in: bookings.map((b) => b._id) } }).sort({ createdAt: -1 });
   const byBooking = new Map(bookings.map((b) => [String(b._id), b]));
   res.json({
@@ -167,7 +212,17 @@ export async function listMine(req: AuthedRequest, res: Response) {
       payments: payments.map((p) => {
         const b = byBooking.get(String(p.bookingId));
         const s = b?.spaceId as unknown as { title?: string } | null;
-        return { ...p.toJSON(), bookingCode: b?.code ?? "", spaceTitle: s?.title ?? "" };
+        return publicPaymentHistory({
+          ...p.toJSON(),
+          bookingCode: b?.code ?? "",
+          spaceTitle: s?.title ?? "",
+          bookingStatus: b?.status ?? "",
+          start: b?.start ?? null,
+          parkingFee: b?.baseAmount ?? 0,
+          serviceFee: b?.serviceFee ?? 0,
+          totalAmount: b?.totalAmount ?? 0,
+          receiptEligible: receiptEligible(b?.status ?? "", p.status, p.refundStatus ?? null),
+        });
       }),
     },
   });

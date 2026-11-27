@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { computeQuote } from "./pricing.js";
+import { computeQuote, publicQuote } from "./pricing.js";
 import { PLATFORM_FEE_PCT, SERVICE_FEE_PCT } from "./constants.js";
 
 describe("computeQuote", () => {
@@ -48,6 +48,15 @@ describe("computeQuote", () => {
     assert.equal(quote.totalAmount, quote.baseAmount + quote.serviceFee);
     assert.equal(quote.hostEarning, quote.baseAmount - quote.platformFee);
     assert.notEqual(quote.totalAmount, 1);
+  });
+
+  it("publishes host commission beside the existing driver fee field", () => {
+    const quote = publicQuote(50000, 60);
+    assert.equal(quote.parkingFee, 50000);
+    assert.equal(quote.platformFee, 2500);
+    assert.equal(quote.total, 52500);
+    assert.equal(quote.hostCommission, 5000);
+    assert.equal(quote.hostEarning, 45000);
   });
 
   it("rejects invalid prices and durations", () => {

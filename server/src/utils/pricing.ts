@@ -35,3 +35,22 @@ export function computeQuote(pricePerHourPaise: number, durationMins: number): Q
     hostEarning: baseAmount - platformFee,
   };
 }
+
+/**
+ * Public quote payload. `platformFee` stays the driver fee so existing clients
+ * keep their current meaning. Host amounts are added beside it.
+ */
+export function publicQuote(pricePerHourPaise: number, durationMins: number) {
+  const quote = computeQuote(pricePerHourPaise, durationMins);
+  return {
+    parkingFee: quote.baseAmount,
+    platformFee: quote.serviceFee,
+    total: quote.totalAmount,
+    durationMins: quote.durationMins,
+    baseAmount: quote.baseAmount,
+    serviceFee: quote.serviceFee,
+    totalAmount: quote.totalAmount,
+    hostCommission: quote.platformFee,
+    hostEarning: quote.hostEarning,
+  };
+}

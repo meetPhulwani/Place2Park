@@ -1,4 +1,5 @@
-import React, { createContext, useContext, useEffect, useMemo, useState } from "react";
+import React, { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   completeGoogleSignUp,
   fetchCurrentUser,
@@ -13,6 +14,7 @@ import { apiBaseUrl } from "../constants/env";
 import { secureTokenStore } from "../lib/secure-storage";
 import {
   logoutLocal,
+  shouldClearSessionCache,
   signedIn,
   signedOut,
   startupRestore,
@@ -27,11 +29,13 @@ type AuthContextValue = {
   login: (email: string, password: string) => Promise<void>;
   signup: (input: SignupInput) => Promise<void>;
   continueWithGoogle: (idToken: string) => Promise<"email" | "registration">;
-  completeGoogle: (role: SignupInput["role"]) => Promise<void>;
+  completeGoogle: (role: SignupInput["role"], consent: { acceptTerms: boolean; acceptPrivacy: boolean }) => Promise<void>;
   verify: (otp: string) => Promise<void>;
   resend: () => Promise<EmailChallenge>;
   cancelChallenge: () => void;
   logout: () => Promise<void>;
+  refresh: () => Promise<void>;
+  adoptToken: (token: string) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -52,9 +56,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         const client = createApiClient({ baseUrl: apiBaseUrl(), getAccessToken: async () => token });
         return fetchCurrentUser(client);
       },
-    }).then((next) => {
-      if (active) setState(next);
-    });
+    })
+      .then((next) => {
+        if (active) setState(next);
+      })
+      .catch(() => {
+        // SecureStore / network failures must not leave the root stuck on "loading".
+        if (active) setState(signedOut());
+      });
     return () => {
       active = false;
     };
@@ -80,9 +89,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setState(withGoogleRegistration(result.registration));
         return "registration";
       },
-      async completeGoogle(role) {
+      async completeGoogle(role, consent) {
         if (state.status !== "google-role") throw new Error("Choose an account type to finish Google sign-in.");
-        const session = await completeGoogleSignUp(publicClient(), state.registration.registrationToken, role);
+        const session = await completeGoogleSignUp(publicClient(), state.registration.registrationToken, role, consent);
         await secureTokenStore.set(session.token);
         setState(signedIn(session.user));
       },
@@ -104,11 +113,36 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       async logout() {
         setState(await logoutLocal(() => secureTokenStore.clear()));
       },
+      async refresh() {
+        const client = createApiClient({ baseUrl: apiBaseUrl(), getAccessToken: () => secureTokenStore.get() });
+        setState(signedIn(await fetchCurrentUser(client)));
+      },
+      async adoptToken(token) {
+        await secureTokenStore.set(token);
+        const client = createApiClient({ baseUrl: apiBaseUrl(), getAccessToken: async () => token });
+        setState(signedIn(await fetchCurrentUser(client)));
+      },
     }),
     [state]
   );
 
-  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
+  return (
+    <AuthContext.Provider value={value}>
+      <SessionCacheReset status={state.status} />
+      {children}
+    </AuthContext.Provider>
+  );
+}
+
+function SessionCacheReset({ status }: { status: SessionState["status"] }) {
+  const queryClient = useQueryClient();
+  const previous = useRef(status);
+  useEffect(() => {
+    const prior = previous.current;
+    previous.current = status;
+    if (shouldClearSessionCache(prior, status)) queryClient.clear();
+  }, [queryClient, status]);
+  return null;
 }
 
 export function useAuth() {

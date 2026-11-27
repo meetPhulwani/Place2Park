@@ -15,6 +15,7 @@ function hostWithPayout() {
       accountNumberEnc: "iv:tag:cipher",
       verified: true,
     },
+    pushTokens: [{ token: "ExponentPushToken[secret]", platform: "android" }],
   });
 }
 
@@ -22,6 +23,7 @@ describe("User public JSON", () => {
   it("omits payoutProfile and bank fields from toJSON used by auth/profile", () => {
     const json = hostWithPayout().toJSON() as Record<string, unknown>;
     assert.equal("payoutProfile" in json, false);
+    assert.equal("pushTokens" in json, false);
     assert.equal("accountHolder" in json, false);
     assert.equal("ifsc" in json, false);
     assert.equal("accountLast4" in json, false);
@@ -32,6 +34,7 @@ describe("User public JSON", () => {
     assert.equal(blob.includes("HDFC0001234"), false);
     assert.equal(blob.includes("fingerprint-must-not-leak"), false);
     assert.equal(blob.includes("iv:tag:cipher"), false);
+    assert.equal(blob.includes("ExponentPushToken"), false);
   });
 
   it("exposes only submitted/verified flags for the admin user directory", () => {

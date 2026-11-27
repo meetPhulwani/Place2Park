@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from "react-native";
-import { colors } from "../constants/theme";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { colors, fonts, layout, type } from "../constants/theme";
+import { Logo } from "./logo";
 
 export function AuthScreen({
   title,
@@ -11,10 +13,16 @@ export function AuthScreen({
   copy: string;
   children: ReactNode;
 }) {
+  const insets = useSafeAreaInsets();
   return (
     <KeyboardAvoidingView style={styles.screen} behavior={Platform.OS === "ios" ? "padding" : undefined}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <Text style={styles.brand}>Place2Park</Text>
+      <ScrollView
+        contentContainerStyle={[styles.content, { paddingTop: insets.top + 24, paddingBottom: insets.bottom + 24 }]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        automaticallyAdjustKeyboardInsets
+      >
+        <Logo variant="word" />
         <Text style={styles.title}>{title}</Text>
         <Text style={styles.copy}>{copy}</Text>
         <View style={styles.form}>{children}</View>
@@ -25,9 +33,8 @@ export function AuthScreen({
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.white },
-  content: { flexGrow: 1, paddingHorizontal: 24, paddingTop: 72, paddingBottom: 32, gap: 8 },
-  brand: { color: colors.blue, fontSize: 18, fontWeight: "800" },
-  title: { color: colors.midnight, fontSize: 32, fontWeight: "800", marginTop: 12 },
-  copy: { color: colors.muted, fontSize: 15, lineHeight: 22, marginTop: 8 },
-  form: { marginTop: 28, gap: 16 },
+  content: { flexGrow: 1, paddingHorizontal: layout.screen, gap: layout.tight },
+  title: { ...type.screen, marginTop: layout.gap },
+  copy: { color: colors.muted, fontFamily: fonts.regular, fontSize: 15, lineHeight: 22, marginTop: layout.tight },
+  form: { marginTop: 28, gap: layout.gap, alignSelf: "stretch" },
 });

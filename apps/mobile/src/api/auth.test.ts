@@ -106,7 +106,15 @@ describe("auth API", () => {
   it("signs up through the email challenge and does not treat a token field as a session", async () => {
     const api = client((path, body) => {
       assert.equal(path, "/auth/signup");
-      assert.equal((body as { phone: string }).phone, "+919876543210");
+      assert.deepEqual(body, {
+        name: "Asha",
+        email: "asha@place2park.test",
+        password: "Secret123!",
+        phone: "+919876543210",
+        role: "DRIVER",
+        acceptTerms: true,
+        acceptPrivacy: true,
+      });
       return {
         kind: "email",
         pendingToken: challenge.pendingToken,
@@ -122,6 +130,8 @@ describe("auth API", () => {
       password: "Secret123!",
       phone: "+919876543210",
       role: "DRIVER",
+      acceptTerms: true,
+      acceptPrivacy: true,
     });
     assert.equal(pending.purpose, "signup");
     assert.equal(pending.pendingToken, challenge.pendingToken);

@@ -1,3 +1,4 @@
+import { separateOverlappingMarkers } from "./maps";
 import type { ListingDetail, ListingReview, SearchCenter, SpaceSummary } from "../types/listing";
 
 export function validCoordinate(latitude: number | null, longitude: number | null): boolean {
@@ -54,11 +55,42 @@ export function parseSearchPayload(value: unknown): { results: SpaceSummary[]; c
   };
 }
 
-export function markersFor(results: SpaceSummary[]) {
-  return results.flatMap((space) =>
-    validCoordinate(space.latitude, space.longitude)
-      ? [{ id: space.id, latitude: space.latitude as number, longitude: space.longitude as number, title: space.title }]
-      : []
+export interface ParkingMapMarker {
+  id: string;
+  latitude: number;
+  longitude: number;
+  title: string;
+  priceLabel: string;
+  available: boolean | null;
+}
+
+export function markerPriceLabel(paise: number) {
+  if (!Number.isFinite(paise) || paise < 0) return "—";
+  const rupees = paise / 100;
+  return `₹${Number.isInteger(rupees) ? String(rupees) : rupees.toFixed(0)}`;
+}
+
+export function markersFor(results: {
+  id: string;
+  title: string;
+  latitude: number | null;
+  longitude: number | null;
+  pricePerHour: number;
+  available?: boolean | null;
+}[]): ParkingMapMarker[] {
+  return separateOverlappingMarkers(
+    results.flatMap((space) =>
+      validCoordinate(space.latitude, space.longitude)
+        ? [{
+            id: space.id,
+            latitude: space.latitude as number,
+            longitude: space.longitude as number,
+            title: space.title,
+            priceLabel: markerPriceLabel(space.pricePerHour),
+            available: space.available ?? null,
+          }]
+        : []
+    )
   );
 }
 
@@ -81,14 +113,42 @@ export function greeting(name: string, hour: number): string {
   return `${part}, ${first}`;
 }
 
-export function homeSections(nearby: SpaceSummary[], saved: SpaceSummary[]) {
+export const NEARBY_RADIUS_KM = 12;
+
+export function formatDistance(km: number | null): string | null {
+  if (km == null || !Number.isFinite(km) || km < 0) return null;
+  if (km < 1) return `${Math.max(1, Math.round(km * 1000))} m`;
+  if (km < 10) return `${km.toFixed(1)} km`;
+  return `${Math.round(km)} km`;
+}
+
+/** Bookable nearby rows: valid coordinates, nearest first, busy windows omitted. */
+export function nearbyListings(results: SpaceSummary[]): SpaceSummary[] {
+  return results
+    .filter((space) => validCoordinate(space.latitude, space.longitude) && space.available !== false)
+    .sort((a, b) => (a.distanceKm ?? Number.POSITIVE_INFINITY) - (b.distanceKm ?? Number.POSITIVE_INFINITY));
+}
+
+export function nearbyListingPath(id: string) {
+  return `/(app)/listing/${id}`;
+}
+
+export function homeSections(nearby: SpaceSummary[]) {
   const nearbyCards = nearby.slice(0, 6);
   const shown = new Set(nearbyCards.slice(0, 3).map((space) => space.id));
   const recommended = [...nearby]
     .filter((space) => space.ratingCount > 0 && !shown.has(space.id))
     .sort((a, b) => b.ratingAvg - a.ratingAvg || b.ratingCount - a.ratingCount)
     .slice(0, 4);
-  return { nearby: nearbyCards, recommended, saved: saved.slice(0, 4) };
+  return { nearby: nearbyCards, recommended };
+}
+
+export function vehicleTypeCodes(vehicleTypes: string): ("CAR" | "BIKE")[] {
+  const codes = vehicleTypes
+    .split(",")
+    .map((item) => item.trim())
+    .filter((item): item is "CAR" | "BIKE" => item === "CAR" || item === "BIKE");
+  return codes.length > 0 ? codes : ["CAR"];
 }
 
 export function vehicleLabels(vehicleTypes: string): string[] {
@@ -175,6 +235,9 @@ export function parseListingDetail(value: unknown): ListingDetail | null {
     covered: space.covered === true,
     level: levelLabel(text(space.level)),
     vehicleTypes: vehicleLabels(text(space.vehicleTypes)),
+    vehicleTypeCodes: vehicleTypeCodes(text(space.vehicleTypes)),
+    minDurationMins: finite(space.minDurationMins) ?? 60,
+    maxDurationMins: finite(space.maxDurationMins) ?? 1440,
     amenities,
     lengthFt: finite(space.lengthFt),
     widthFt: finite(space.widthFt),

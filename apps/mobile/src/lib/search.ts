@@ -1,4 +1,5 @@
-import type { PlacePrediction, SearchDraft, SeekerSort, SpaceSummary } from "../types/listing";
+import type { PlaceDetails, PlacePrediction, SearchDraft, SeekerSort, SpaceSummary } from "../types/listing";
+import { isUsableCoordinate } from "./explore-location";
 
 const ALLOWED_DURATIONS = new Set([60, 120, 180, 240, 360, 480, 720, 1440]);
 
@@ -18,8 +19,7 @@ export function searchQuery(draft: SearchDraft): string {
   if (draft.ev) params.set("ev", "true");
   if (draft.vehicleType === "CAR" || draft.vehicleType === "BIKE") params.set("vehicleType", draft.vehicleType);
   if (draft.minRating != null && draft.minRating >= 1 && draft.minRating <= 5) params.set("minRating", String(draft.minRating));
-  const apiSort = draft.sort === "cheapest" || draft.sort === "rating" ? draft.sort : undefined;
-  if (apiSort) params.set("sort", apiSort);
+  if (draft.sort === "closest" || draft.sort === "cheapest" || draft.sort === "rating") params.set("sort", draft.sort);
   if (draft.start && draft.durationMins != null && ALLOWED_DURATIONS.has(draft.durationMins)) {
     params.set("start", draft.start);
     params.set("durationMins", String(draft.durationMins));
@@ -67,24 +67,74 @@ export function applyReturnedSort(results: SpaceSummary[], sort: SeekerSort | un
   return [...results].sort((a, b) => b.pricePerHour - a.pricePerHour);
 }
 
+export type SuggestPlacesPayload = {
+  predictions: PlacePrediction[];
+  sessionToken: string | null;
+  provider: "google" | "listing" | "unavailable" | "none";
+};
+
+export function parseSuggestPlacesPayload(value: unknown): SuggestPlacesPayload {
+  if (!isRecord(value)) return { predictions: [], sessionToken: null, provider: "none" };
+  const provider =
+    value.provider === "google" || value.provider === "listing" || value.provider === "unavailable" || value.provider === "none"
+      ? value.provider
+      : "none";
+  return {
+    predictions: parsePredictions(value),
+    sessionToken: typeof value.sessionToken === "string" && value.sessionToken.trim() ? value.sessionToken.trim() : null,
+    provider,
+  };
+}
+
 export function parsePredictions(value: unknown): PlacePrediction[] {
   if (!isRecord(value) || !Array.isArray(value.predictions)) return [];
   return value.predictions.flatMap((item) => {
     if (!isRecord(item)) return [];
-    if (typeof item.id !== "string" || typeof item.mainText !== "string") return [];
-    if (typeof item.lat !== "number" || typeof item.lng !== "number") return [];
-    if (!Number.isFinite(item.lat) || !Number.isFinite(item.lng)) return [];
+    if (typeof item.id !== "string" || typeof item.mainText !== "string" || !item.mainText.trim()) return [];
+    const placeId = typeof item.placeId === "string" && item.placeId.trim() ? item.placeId.trim() : undefined;
+    const lat = typeof item.lat === "number" && Number.isFinite(item.lat) ? item.lat : undefined;
+    const lng = typeof item.lng === "number" && Number.isFinite(item.lng) ? item.lng : undefined;
+    const hasCoords = lat != null && lng != null && isUsableCoordinate(lat, lng);
+    const source = item.source === "google" || item.source === "listing" ? item.source : placeId ? "google" : hasCoords ? "listing" : undefined;
+    // Google autocomplete rows may omit coordinates until Place Details.
+    if (!placeId && !hasCoords) return [];
+    if (hasCoords === false && source === "listing") return [];
     return [
       {
         id: item.id,
-        mainText: item.mainText,
+        mainText: item.mainText.trim(),
         secondaryText: typeof item.secondaryText === "string" ? item.secondaryText : "",
-        lat: item.lat,
-        lng: item.lng,
+        placeId,
+        category: typeof item.category === "string" && item.category.trim() ? item.category.trim() : undefined,
+        source,
+        ...(hasCoords ? { lat, lng } : {}),
       },
     ];
   });
 }
+
+export function parsePlaceDetails(value: unknown): PlaceDetails | null {
+  if (!isRecord(value)) return null;
+  if (typeof value.placeId !== "string" || !value.placeId.trim()) return null;
+  if (typeof value.name !== "string" || !value.name.trim()) return null;
+  if (typeof value.lat !== "number" || typeof value.lng !== "number") return null;
+  if (!isUsableCoordinate(value.lat, value.lng)) return null;
+  return {
+    placeId: value.placeId.trim(),
+    name: value.name.trim(),
+    formattedAddress:
+      typeof value.formattedAddress === "string" && value.formattedAddress.trim()
+        ? value.formattedAddress.trim()
+        : value.name.trim(),
+    lat: value.lat,
+    lng: value.lng,
+    category: typeof value.category === "string" && value.category.trim() ? value.category.trim() : undefined,
+  };
+}
+
+/** ~Google Maps zoom 16.5 street-level framing for a selected destination. */
+export const DESTINATION_FOCUS_LATITUDE_DELTA = 0.008;
+export const DESTINATION_FOCUS_LONGITUDE_DELTA = 0.008;
 
 export function createRecentSearches(limit = 8) {
   const items: string[] = [];

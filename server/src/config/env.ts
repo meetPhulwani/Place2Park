@@ -22,8 +22,18 @@ export const env = {
   MONGODB_DB: process.env.MONGODB_DB ?? "parkly",
   JWT_SECRET: process.env.JWT_SECRET ?? "",
   CLIENT_URL: process.env.CLIENT_URL ?? "http://localhost:5173",
+  /** Web OAuth client ID — primary Google ID-token audience (also used by the website). */
   GOOGLE_CLIENT_ID: process.env.GOOGLE_CLIENT_ID ?? "",
   GOOGLE_CLIENT_SECRET: process.env.GOOGLE_CLIENT_SECRET ?? "",
+  /** Optional native client IDs so mobile ID tokens (`aud` = platform client) verify. */
+  GOOGLE_IOS_CLIENT_ID: process.env.GOOGLE_IOS_CLIENT_ID ?? "",
+  GOOGLE_ANDROID_CLIENT_ID: process.env.GOOGLE_ANDROID_CLIENT_ID ?? "",
+  /**
+   * Server-only Google Maps Platform key for Places Autocomplete + Place Details.
+   * Restrict in Google Cloud to Places API (New) and your API host IPs / none for local.
+   * Never ship this value in the mobile app.
+   */
+  GOOGLE_MAPS_API_KEY: unwrapEnvValue(process.env.GOOGLE_MAPS_API_KEY),
   RAZORPAY_KEY_ID: process.env.RAZORPAY_KEY_ID ?? "",
   RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET ?? "",
   RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET ?? "",

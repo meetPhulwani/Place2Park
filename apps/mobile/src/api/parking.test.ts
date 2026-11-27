@@ -36,10 +36,10 @@ describe("parking API", () => {
       return { predictions: [{ id: "p1", mainText: "Bandra", secondaryText: "Mumbai", lat: 19.1, lng: 72.8 }] };
     });
     const found = await searchParking(api, "q=Bandra");
-    const suggestions = await suggestPlaces(api, "Ba");
+    const suggestions = await suggestPlaces(api, "Ba", { sessionToken: "sess-1" });
     assert.equal(found.results[0]?.title, "Bay");
-    assert.equal(suggestions[0]?.mainText, "Bandra");
-    assert.deepEqual(paths, ["/parking/search?q=Bandra", "/parking/places/suggest?q=Ba"]);
+    assert.equal(suggestions.predictions[0]?.mainText, "Bandra");
+    assert.deepEqual(paths, ["/parking/search?q=Bandra", "/parking/places/suggest?q=Ba&sessionToken=sess-1"]);
   });
 
   it("saves and removes a listing through the existing toggle", async () => {

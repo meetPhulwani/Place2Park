@@ -16,7 +16,23 @@ import {
   updateNotificationPrefs,
   updatePrivacyPrefs,
 } from "../services/account-settings.js";
-import { storeListingImage, UPLOAD_ERROR_MESSAGE } from "../services/media.js";
+import { UPLOAD_ERROR_MESSAGE, storeListingImage } from "../services/media.js";
+import { savePushToken } from "../services/push.js";
+import { acceptConsent as recordAcceptance, consentView, withdrawConsent as recordWithdrawal } from "../services/consent.js";
+
+export async function consent(req: AuthedRequest, res: Response) {
+  res.json({ success: true, data: await consentView(req.userId!) });
+}
+
+export async function acceptConsent(req: AuthedRequest, res: Response) {
+  const type = (req.body as { type: "TERMS" | "PRIVACY" }).type;
+  res.json({ success: true, data: await recordAcceptance(req.userId!, type, "settings") });
+}
+
+export async function withdrawConsent(req: AuthedRequest, res: Response) {
+  const type = (req.body as { type: "TERMS" | "PRIVACY" }).type;
+  res.json({ success: true, data: await recordWithdrawal(req.userId!, type) });
+}
 
 export async function security(req: AuthedRequest, res: Response) {
   const data = await accountSecurity(req.userId!);
@@ -93,5 +109,10 @@ export async function download(req: AuthedRequest, res: Response) {
 
 export async function remove(req: AuthedRequest, res: Response) {
   const data = await deleteOwnAccount(req.userId!, req.body);
+  res.json({ success: true, data });
+}
+
+export async function pushToken(req: AuthedRequest, res: Response) {
+  const data = await savePushToken(req.userId!, req.body.token, req.body.platform);
   res.json({ success: true, data });
 }

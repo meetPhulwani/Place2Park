@@ -62,6 +62,8 @@ export async function create(req: AuthedRequest, res: Response) {
       parkingFee: booking.baseAmount,
       platformFee: booking.serviceFee,
       total: booking.totalAmount,
+      hostCommission: booking.platformFee,
+      hostEarning: booking.hostEarning,
       status: booking.status,
       paymentStatus: "PAYMENT_PENDING",
       order, // provider MOCK | RAZORPAY (+ keyId when live)

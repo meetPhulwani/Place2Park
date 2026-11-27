@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { canOpenProtectedApp, destinationFor } from "./navigation";
 import { signedIn, signedOut, withChallenge, withGoogleRegistration } from "../services/session";
@@ -36,4 +37,24 @@ describe("auth navigation", () => {
       "/(auth)/google-role"
     );
   });
+
+  it("switches tabs through the Expo Router emitter", () => {
+    const source = readFileSync(new URL("../../app/(app)/(tabs)/_layout.tsx", import.meta.url), "utf8");
+    assert.match(source, /emitter\.emit\(\{ type: "tabPress"/);
+    assert.match(source, /navigateToTab\(route\.key\)/);
+    assert.doesNotMatch(source, /navigation\.emit/);
+    assert.match(source, /dock: \{\n    position: "absolute"/);
+    assert.doesNotMatch(source, /dock: \{\n    flex:/);
+    assert.match(source, /Platform\.OS === "android"/);
+    assert.match(source, /tabBar=\{isAndroid \? \(\) => null/);
+  });
 });
+
+describe("tab bar clearance", () => {
+  it("sizes the floating bar to the pill plus the bottom safe inset", async () => {
+    const { tabBarClearance, layout } = await import("../constants/theme");
+    assert.equal(tabBarClearance(0), layout.tabBarHeight + layout.tabBarBottomMin);
+    assert.equal(tabBarClearance(34), layout.tabBarHeight + 34);
+  });
+});
+

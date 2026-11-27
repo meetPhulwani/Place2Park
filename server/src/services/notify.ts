@@ -8,6 +8,7 @@ import {
   isPlaceholderEmail,
   sendMail,
 } from "./email.js";
+import { publicPushData, sendExpoPushes } from "./push.js";
 
 export type NotificationType =
   | "BOOKING_CONFIRMED"
@@ -35,10 +36,14 @@ export async function notify(
   body: string,
   data: Record<string, unknown> = {}
 ) {
-  const user = await User.findById(userId).select("email notifications");
+  const user = await User.findById(userId).select("email notifications pushTokens");
   const prefs = user ? normalizeNotifications(user.notifications) : undefined;
-  if (!user || notificationChannelAllowed(prefs, type, "inApp")) {
+  const inApp = !user || notificationChannelAllowed(prefs, type, "inApp");
+  if (inApp) {
     await Notification.create({ userId, type, title, body, data });
+    void sendExpoPushes(user?.pushTokens, title, body, publicPushData(data)).catch((err) => {
+      console.error("[push] delivery failed", err instanceof Error ? err.name : "Error");
+    });
   }
   await sendEmailIfConfigured(user, type, title, body);
 }

@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import { EmailOtpPending } from "../models/EmailOtpPending.js";
 import { User } from "../models/User.js";
 import { ApiError } from "../middleware/error.js";
+import { consentGranted, recordRegistrationConsent } from "./consent.js";
 import { env } from "../config/env.js";
 import { resolveGoogleAccountLink } from "./auth-accounts.js";
 import { deliverVerificationCode, type OutboundMailDeps } from "./email.js";
@@ -107,6 +108,7 @@ async function issuePending(
     phone?: string;
     googleSub?: string;
     image?: string;
+    consentAccepted?: boolean;
   },
   deps?: MailDeps,
   options?: { inert?: boolean }
@@ -141,6 +143,7 @@ async function issuePending(
     attempts: 0,
     consumed: false,
     inert: options?.inert === true,
+    consentAccepted: fields.consentAccepted === true,
   });
   if (!options?.inert) {
     try {
@@ -167,9 +170,14 @@ export async function startSignupEmailOtp(
     password: string;
     role: "DRIVER" | "HOST" | "BOTH";
     phone: string;
+    acceptTerms?: boolean;
+    acceptPrivacy?: boolean;
   },
   deps?: MailDeps
 ) {
+  if (!consentGranted(input)) {
+    throw new ApiError(400, "Accept the Terms & Conditions and acknowledge the Privacy Policy.");
+  }
   const email = input.email.toLowerCase();
   const passwordHash = await bcrypt.hash(input.password, 10);
   const emailTaken = await User.exists({ email });
@@ -183,6 +191,7 @@ export async function startSignupEmailOtp(
         name: input.name.slice(0, 80),
         role: input.role,
         phone: input.phone,
+        consentAccepted: true,
       },
       deps,
       { inert: true }
@@ -196,6 +205,7 @@ export async function startSignupEmailOtp(
       passwordHash,
       role: input.role,
       phone: input.phone,
+      consentAccepted: true,
     },
     deps
   );
@@ -289,9 +299,16 @@ async function issueGoogleRegistration(identity: {
 }
 
 /** Creates the account only after the person chooses DRIVER, HOST, or BOTH. */
-export async function completeGoogleRegistration(registrationToken: string, role: string) {
+export async function completeGoogleRegistration(
+  registrationToken: string,
+  role: string,
+  consent: { acceptTerms?: boolean; acceptPrivacy?: boolean } = {}
+) {
   if (!ACCOUNT_ROLES.has(role)) throw new ApiError(400, "Choose Driver, Host, or Both.");
   const doc = await loadPending(registrationToken);
+  if (!consentGranted(consent)) {
+    throw new ApiError(400, "Accept the Terms & Conditions and acknowledge the Privacy Policy.");
+  }
   if (doc.purpose !== GOOGLE_REGISTER || !doc.googleSub) throw new ApiError(400, EXPIRED);
 
   const email = doc.email.toLowerCase();
@@ -317,13 +334,15 @@ export async function completeGoogleRegistration(registrationToken: string, role
   if (!locked) throw new ApiError(400, EXPIRED);
 
   try {
-    return await User.create({
+    const user = await User.create({
       name: doc.name,
       email,
       googleId: doc.googleSub,
       image: doc.image || undefined,
       role,
     });
+    await recordRegistrationConsent(String(user._id), "google-registration");
+    return user;
   } catch (err) {
     if (err instanceof ApiError) throw err;
     if (typeof err === "object" && err !== null && (err as { code?: number }).code === 11000) {
@@ -469,18 +488,20 @@ export async function completeEmailOtp(pendingToken: string, otp: string) {
     throw new ApiError(doc.purpose === "signup" ? 400 : 409, doc.purpose === "signup" ? SIGNUP_UNAVAILABLE : duplicateEmail(doc.purpose));
   }
 
-  if (!doc.passwordHash || !/^\+91[6-9]\d{9}$/.test(doc.phone)) throw new ApiError(400, EXPIRED);
+  if (!doc.passwordHash || !/^\+91[6-9]\d{9}$/.test(doc.phone) || doc.consentAccepted !== true) throw new ApiError(400, EXPIRED);
   if (await User.findOne({ phone: doc.phone }).select("_id")) {
     throw new ApiError(400, SIGNUP_UNAVAILABLE);
   }
   try {
-    return await User.create({
+    const user = await User.create({
       name: doc.name,
       email,
       passwordHash: doc.passwordHash,
       role: doc.role,
       phone: doc.phone,
     });
+    await recordRegistrationConsent(String(user._id), "registration");
+    return user;
   } catch (err) {
     if (err instanceof ApiError) throw err;
     if (typeof err === "object" && err !== null && (err as { code?: number }).code === 11000) {

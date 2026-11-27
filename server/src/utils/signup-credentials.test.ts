@@ -30,9 +30,15 @@ describe("signup credentials", () => {
       password: "GoodPass1!",
       phone: "9876543210",
       role: "DRIVER",
+      acceptTerms: true,
+      acceptPrivacy: true,
     });
     assert.equal(ok.success, true);
     if (ok.success) assert.equal("accountNumber" in ok.data, false);
+    const base = { name: "Aarav Mehta", email: "aarav@example.com", password: "GoodPass1!", phone: "9876543210", role: "DRIVER" as const };
+    assert.equal(signupSchema.safeParse(base).success, false);
+    assert.equal(signupSchema.safeParse({ ...base, acceptTerms: true }).success, false);
+    assert.equal(signupSchema.safeParse({ ...base, acceptPrivacy: true }).success, false);
     const withBank = signupSchema.safeParse({
       name: "Aarav Mehta",
       email: "aarav@example.com",
@@ -66,6 +72,8 @@ describe("signup credentials", () => {
       email: "Aarav@Example.com",
       password: "GoodPass1!",
       phone: "9876543210",
+      acceptTerms: true,
+      acceptPrivacy: true,
     });
     assert.equal(ok.success, true);
     if (ok.success) {

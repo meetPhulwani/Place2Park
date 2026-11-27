@@ -13,7 +13,6 @@
     },
     "android": {
       "package": "me.place2park.app",
-      "usesCleartextTraffic": true,
       "adaptiveIcon": {
         "backgroundColor": "#1554B5",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -29,7 +28,29 @@
       "expo-router",
       "expo-secure-store",
       "expo-status-bar",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-image-picker",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#FFFFFF"
+        }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Place2Park uses your location to show parking near you."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#1554B5"
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true

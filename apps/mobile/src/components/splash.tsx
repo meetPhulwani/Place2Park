@@ -1,11 +1,13 @@
-import { ActivityIndicator, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { colors } from "../constants/theme";
+import { Logo } from "./logo";
 
+/** Font-loading gate. Mark only until Bricolage is ready for the cinematic intro. */
 export function Splash() {
   return (
     <View style={styles.screen}>
-      <Text style={styles.word}>Place2Park</Text>
-      <ActivityIndicator color={colors.lime} />
+      <Logo variant="mark" />
+      <ActivityIndicator color={colors.charcoal} />
     </View>
   );
 }
@@ -13,10 +15,9 @@ export function Splash() {
 const styles = StyleSheet.create({
   screen: {
     flex: 1,
-    backgroundColor: colors.midnight,
+    backgroundColor: colors.white,
     alignItems: "center",
     justifyContent: "center",
-    gap: 20,
+    gap: 16,
   },
-  word: { color: colors.white, fontSize: 32, fontWeight: "800", letterSpacing: -0.5 },
 });

@@ -1,5 +1,5 @@
 import { Booking, BlockedSlot, ParkingSpace } from "../models/index.js";
-import { haversineKm } from "../utils/geo.js";
+import { haversineKm, isSearchCoordinate } from "../utils/geo.js";
 import { getDisplayLocation, locationTextClauses } from "../utils/location.js";
 import { coversWindow, occupyingOverlapFilter } from "./availability.js";
 import { isProd } from "../config/env.js";
@@ -167,14 +167,15 @@ export async function searchSpaces(q: SearchQuery): Promise<SpaceSummary[]> {
     unavailableIds = new Set([...conflicts, ...blocked].map((c) => String(c.spaceId)));
   }
 
-  const results = spaces.map((s) => {
+  const results = spaces.flatMap((s) => {
     const [sLng, sLat] = (s.location?.coordinates ?? [0, 0]) as [number, number];
+    if (!isSearchCoordinate(sLat, sLng)) return [];
     const distanceKm = lat != null && lng != null ? haversineKm(lat, lng, sLat, sLng) : null;
     let available: boolean | null = null;
     if (q.start && end) {
       available = !unavailableIds.has(String(s._id)) && coversWindow(s.availability, q.start, end);
     }
-    return spaceToSummary(s, { distanceKm, available });
+    return [spaceToSummary(s, { distanceKm, available })];
   });
 
   const sort = q.sort ?? "closest";
@@ -187,8 +188,7 @@ export async function searchSpaces(q: SearchQuery): Promise<SpaceSummary[]> {
 
   if (!isProd) {
     console.info(
-      `[search] q="${textQuery || "—"}" center=${lat ?? "—"},${lng ?? "—"} radiusKm=${radiusKm} matches=${results.length}` +
-        (results[0] ? ` nearest=${results[0].displayLocation} ${results[0].distanceKm?.toFixed(2) ?? "—"}km` : "")
+      `[search] q="${textQuery || "—"}" radiusKm=${radiusKm} matches=${results.length}`
     );
   }
 

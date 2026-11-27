@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ApiRequestError, NETWORK_MESSAGE, TIMEOUT_MESSAGE, createApiClient, loginFailureMessage, messageFrom } from "./client";
+import { loginFailureMessage } from "../lib/user-facing-errors";
+import { ApiRequestError, NETWORK_MESSAGE, TIMEOUT_MESSAGE, createApiClient, messageFrom } from "./client";
 
 function jsonResponse(status: number, body: unknown) {
   return new Response(JSON.stringify(body), {
@@ -102,7 +103,11 @@ describe("api client", () => {
     assert.equal(messageFrom({ success: false, message: "Incorrect email or password.", code: "AUTH" }, 401), "Incorrect email or password.");
     assert.equal(messageFrom(null, 404), "The server returned 404. Please try again.");
     assert.equal(loginFailureMessage(new ApiRequestError("Incorrect email or password.", 401)), "Incorrect email or password.");
-    assert.match(loginFailureMessage(new Error("Set EXPO_PUBLIC_API_URL to the API origin, including /api.")), /EXPO_PUBLIC_API_URL/);
+    assert.equal(
+      loginFailureMessage(new Error("Set EXPO_PUBLIC_API_URL to the API origin, including /api.")),
+      "Can't reach the server. Please try again in a moment."
+    );
+    assert.doesNotMatch(loginFailureMessage(new Error("Set EXPO_PUBLIC_API_URL to the API origin, including /api.")), /EXPO_PUBLIC_/);
     assert.equal(loginFailureMessage(new Error("unexpected")), "Something went wrong. Please try again.");
   });
 });

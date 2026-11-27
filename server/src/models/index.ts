@@ -1,4 +1,5 @@
 export { User, type UserDoc } from "./User.js";
+export { ConsentEvent } from "./ConsentEvent.js";
 export { EmailOtpPending } from "./EmailOtpPending.js";
 export { Vehicle } from "./Vehicle.js";
 export { ParkingSpace, type ParkingSpaceDoc } from "./ParkingSpace.js";

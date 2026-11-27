@@ -1,7 +1,7 @@
 import type { ApiClient } from "./client";
 import { parseFavoriteSpaces, parseListingDetail, parseSearchPayload } from "../lib/listings";
-import { parsePredictions } from "../lib/search";
-import type { ListingDetail, PlacePrediction, SearchCenter, SpaceSummary } from "../types/listing";
+import { parsePlaceDetails, parseSuggestPlacesPayload, type SuggestPlacesPayload } from "../lib/search";
+import type { ListingDetail, PlaceDetails, SearchCenter, SpaceSummary } from "../types/listing";
 
 export async function searchParking(client: ApiClient, query: string, signal?: AbortSignal): Promise<{
   results: SpaceSummary[];
@@ -12,9 +12,28 @@ export async function searchParking(client: ApiClient, query: string, signal?: A
   return parseSearchPayload(data);
 }
 
-export async function suggestPlaces(client: ApiClient, q: string, signal?: AbortSignal): Promise<PlacePrediction[]> {
-  const data = await client.request<unknown>(`/parking/places/suggest?q=${encodeURIComponent(q)}`, { signal });
-  return parsePredictions(data);
+export async function suggestPlaces(
+  client: ApiClient,
+  q: string,
+  options?: { sessionToken?: string | null; signal?: AbortSignal }
+): Promise<SuggestPlacesPayload> {
+  const params = new URLSearchParams({ q });
+  if (options?.sessionToken?.trim()) params.set("sessionToken", options.sessionToken.trim());
+  const data = await client.request<unknown>(`/parking/places/suggest?${params.toString()}`, { signal: options?.signal });
+  return parseSuggestPlacesPayload(data);
+}
+
+export async function fetchPlaceDetails(
+  client: ApiClient,
+  placeId: string,
+  options?: { sessionToken?: string | null; signal?: AbortSignal }
+): Promise<PlaceDetails> {
+  const params = new URLSearchParams({ placeId });
+  if (options?.sessionToken?.trim()) params.set("sessionToken", options.sessionToken.trim());
+  const data = await client.request<unknown>(`/parking/places/details?${params.toString()}`, { signal: options?.signal });
+  const details = parsePlaceDetails(data);
+  if (!details) throw new Error("That place could not be loaded. Try another suggestion.");
+  return details;
 }
 
 export async function fetchListing(client: ApiClient, id: string): Promise<ListingDetail> {

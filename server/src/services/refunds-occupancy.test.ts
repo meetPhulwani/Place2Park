@@ -5,6 +5,7 @@ import { MongoMemoryServer } from "mongodb-memory-server";
 import { Booking, HostPayout, ParkingSpace, Payment } from "../models/index.js";
 import { hasConflict, occupyingOverlapFilter, progressBookingStatuses, progressOneBooking } from "./availability.js";
 import { assertSoleOccupant, createBooking } from "./bookings.js";
+import { recordRegistrationConsent } from "./consent.js";
 import { applyRefundEvent } from "./payments.js";
 import { listEligibleBookings } from "./payouts.js";
 
@@ -50,6 +51,7 @@ async function seedPaid(opts: { status: "CONFIRMED" | "ACTIVE" | "COMPLETED"; st
 before(async () => {
   memory = await MongoMemoryServer.create({ instance: { launchTimeout: 120000 } });
   await mongoose.connect(memory.getUri("parkly-refund-occ-test"));
+  await recordRegistrationConsent(String(driverId), "registration");
   const space = await ParkingSpace.create({
     hostId,
     title: "Refund occupancy space",

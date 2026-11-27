@@ -7,6 +7,7 @@ import { takeAuthMethod, trackSignUp } from "@/lib/ga";
 import { clearGoogleRegistration, readGoogleRegistration } from "@/lib/google-auth";
 import { safeNextPath } from "@/lib/safe-next";
 import { signupRoles, type SignupRole } from "@/pages/auth/signup-role";
+import Link from "@/components/link";
 import { AuthLegalLinks } from "@/components/auth-legal-links";
 import { cn } from "@/lib/utils";
 
@@ -22,6 +23,8 @@ export default function GoogleSignupPage() {
   const chosen = (location.state as { role?: unknown } | null)?.role;
   const [role, setRole] = React.useState<SignupRole | null>(isSignupRole(chosen) ? chosen : null);
   const [error, setError] = React.useState<string | null>(null);
+  const [acceptTerms, setAcceptTerms] = React.useState(false);
+  const [acceptPrivacy, setAcceptPrivacy] = React.useState(false);
   const [loading, setLoading] = React.useState(false);
 
   React.useEffect(() => {
@@ -35,12 +38,18 @@ export default function GoogleSignupPage() {
   async function onSubmit(event: React.FormEvent) {
     event.preventDefault();
     if (!pending || !role) return;
+    if (!acceptTerms || !acceptPrivacy) {
+      setError("Accept the Terms & Conditions and acknowledge the Privacy Policy.");
+      return;
+    }
     setError(null);
     setLoading(true);
     try {
       const { data } = await api.post("/auth/google/complete", {
         registrationToken: pending.registrationToken,
         role,
+        acceptTerms,
+        acceptPrivacy,
       });
       const next = safeNextPath(pending.meta.next);
       clearGoogleRegistration();
@@ -94,6 +103,14 @@ export default function GoogleSignupPage() {
             );
           })}
         </div>
+        <label className="mt-4 flex items-start gap-2 text-sm text-slate-600">
+          <input type="checkbox" checked={acceptTerms} onChange={(event) => setAcceptTerms(event.target.checked)} />
+          <span>I have read and agree to the <Link href="/terms-and-conditions" className="font-medium text-brand-700">Terms & Conditions</Link>.</span>
+        </label>
+        <label className="mt-2 flex items-start gap-2 text-sm text-slate-600">
+          <input type="checkbox" checked={acceptPrivacy} onChange={(event) => setAcceptPrivacy(event.target.checked)} />
+          <span>I have read and acknowledge the <Link href="/privacy-policy" className="font-medium text-brand-700">Privacy Policy</Link>.</span>
+        </label>
         <Button type="submit" variant="accent" size="lg" className="mt-6 w-full" disabled={!role} loading={loading}>
           Create account
         </Button>

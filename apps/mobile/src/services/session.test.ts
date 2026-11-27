@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { ApiRequestError } from "../api/client";
 import type { AuthUser } from "../types/auth";
-import { invalidateStartup, logoutLocal, restoreSession, startupRestore, withChallenge } from "./session";
+import { invalidateStartup, logoutLocal, restoreSession, shouldClearSessionCache, startupRestore, withChallenge } from "./session";
 
 const user: AuthUser = { id: "abc", name: "Asha", email: "asha@place2park.test", role: "DRIVER", status: "ACTIVE" };
 
@@ -77,5 +77,12 @@ describe("session", () => {
     invalidateStartup();
     await startupRestore(deps);
     assert.equal(reads, 2);
+  });
+
+  it("clears cached account data only after a signed-in session ends", () => {
+    assert.equal(shouldClearSessionCache("signed-in", "signed-out"), true);
+    assert.equal(shouldClearSessionCache("signed-in", "loading"), true);
+    assert.equal(shouldClearSessionCache("signed-out", "signed-in"), false);
+    assert.equal(shouldClearSessionCache("verify-email", "signed-in"), false);
   });
 });

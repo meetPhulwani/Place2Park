@@ -81,6 +81,7 @@ r.post("/auth/reauth", reauthLimit, a(consoleAuth.reauth));
 
 r.get("/metrics", requirePermission("overview.read"), a(admin.metrics));
 r.get("/users", requirePermission("users.read"), a(admin.listUsers));
+r.get("/users/:id/consent", requirePermission("users.read"), a(admin.userConsent));
 r.post("/users/:id/status", requirePermission("users.status"), audited("user.status"), validate(userStatusSchema), a(admin.setUserStatus));
 r.post("/users/:id/verify-host", requirePermission("hosts.verify"), audited("host.verify"), validate(verifiedFlagSchema), a(admin.setHostVerified));
 r.get("/listings", requirePermission("listings.read"), a(admin.listListings));

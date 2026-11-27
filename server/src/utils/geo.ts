@@ -1,3 +1,8 @@
+/** A listing point that can be shown as nearby parking. Null Island and out-of-range values are not locations. */
+export function isSearchCoordinate(lat: number, lng: number) {
+  return Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180 && !(lat === 0 && lng === 0);
+}
+
 /** Haversine distance in km. */
 export function haversineKm(lat1: number, lng1: number, lat2: number, lng2: number) {
   const R = 6371;

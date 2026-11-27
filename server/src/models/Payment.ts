@@ -20,6 +20,13 @@ const paymentSchema = new Schema(
     refundInFlight: { type: Boolean, default: false },
     orderCancelStatus: { type: String, enum: ["cancelled", "unsupported", "skipped"] },
     orderCancelAttemptedAt: { type: Date },
+    capturedAmount: { type: Number },
+    capturedCurrency: { type: String },
+    reconciliationReason: {
+      type: String,
+      enum: ["AMOUNT_MISMATCH", "CURRENCY_MISMATCH", "AMOUNT_AND_CURRENCY_MISMATCH", "UNREADABLE_CAPTURE"],
+    },
+    reconciliationStatus: { type: String, enum: ["REFUND_REQUESTED", "MANUAL_REVIEW"] },
   },
   {
     timestamps: true,

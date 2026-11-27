@@ -7,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toaster";
-import { formatDate } from "@/lib/utils";
+import { formatDate, formatDateTime } from "@/lib/utils";
 
 interface AdminUser {
   id: string;
@@ -132,6 +132,7 @@ export default function AdminUsersPage() {
               <div className="flex justify-between"><dt>Bookings</dt><dd>{selected.bookings}</dd></div>
               <div className="flex justify-between"><dt>Listings</dt><dd>{selected.listings}</dd></div>
             </dl>
+            <ConsentLog userId={selected.id} />
             <div className="mt-6" onClick={(event) => event.stopPropagation()}>
               <UserActions
                 userId={selected.id}
@@ -147,6 +148,39 @@ export default function AdminUsersPage() {
           </aside>
         </div>
       )}
+    </div>
+  );
+}
+
+function ConsentLog({ userId }: { userId: string }) {
+  const [events, setEvents] = React.useState<Array<{ type: string; action: string; documentVersion: string; source: string; createdAt: string }> | null>(null);
+  React.useEffect(() => {
+    let active = true;
+    consoleApi.get(`/users/${userId}/consent`).then(({ data }) => {
+      if (active) setEvents(data.data.events ?? []);
+    }).catch(() => {
+      if (active) setEvents([]);
+    });
+    return () => {
+      active = false;
+    };
+  }, [userId]);
+  return (
+    <div className="mt-6">
+      <h3 className="text-sm font-semibold text-[#111827]">Consent log</h3>
+      <p className="mt-1 text-xs text-[#64748b]">Acceptance and withdrawal records for this account. People cannot see or edit this log.</p>
+      {events === null ? <p className="mt-3 text-sm text-[#64748b]">Loading</p> : null}
+      {events?.length === 0 ? <p className="mt-3 text-sm text-[#64748b]">No consent events yet.</p> : null}
+      {events && events.length > 0 ? (
+        <ul className="mt-3 space-y-2 text-sm">
+          {events.map((event, index) => (
+            <li key={`${event.createdAt}-${event.type}-${index}`} className="rounded-xl border border-[#E2E8F0] px-3 py-2">
+              <p className="font-medium text-[#111827]">{event.type === "TERMS" ? "Terms & Conditions" : "Privacy Policy"} · {event.action === "ACCEPTED" ? "Accepted" : "Withdrawn"}</p>
+              <p className="text-xs text-[#64748b]">{event.documentVersion} · {event.source} · {formatDateTime(event.createdAt)}</p>
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   );
 }

@@ -3,7 +3,9 @@ import { Booking, Payment, ParkingSpace } from "../models/index.js";
 import { isProd } from "../config/env.js";
 import { ApiError } from "../middleware/error.js";
 import { computeQuote } from "../utils/pricing.js";
+import { vehicleFits } from "../utils/vehicle-fit.js";
 import { assertCanTransact } from "./reviews.js";
+import { assertCanBook } from "./consent.js";
 import { bookingCode, accessCode } from "../utils/codes.js";
 import { FREE_CANCEL_BEFORE_MINS, PENDING_HOLD_MINS } from "../utils/constants.js";
 import {
@@ -121,10 +123,14 @@ async function insertBookingAtomically(
  */
 export async function createBooking(input: CreateBookingInput) {
   await assertCanTransact(input.userId);
+  await assertCanBook(input.userId);
   if (!mongoose.isValidObjectId(input.spaceId)) throw new ApiError(404, "Listing not found.");
   const space = await ParkingSpace.findById(input.spaceId);
   if (!space) throw new ApiError(404, "Listing not found.");
   if (String(space.hostId) === input.userId) throw new ApiError(400, "You can't book your own listing.");
+  if (!vehicleFits(space.vehicleTypes, input.vehicleType)) {
+    throw new ApiError(400, "This listing doesn't accept that vehicle.");
+  }
 
   const end = new Date(input.start.getTime() + input.durationMins * 60000);
 
@@ -157,8 +163,15 @@ export async function createBooking(input: CreateBookingInput) {
     hostEarning: quote.hostEarning,
   };
 
+  await assertCanBook(input.userId);
   const booking = await insertBookingAtomically(String(space._id), input.start, end, payload);
   await assertSoleOccupant(String(space._id), input.start, end, booking._id);
+  try {
+    await assertCanBook(input.userId);
+  } catch (error) {
+    await Booking.deleteOne({ _id: booking._id, userId: input.userId, status: "PENDING" });
+    throw error;
+  }
 
   let order: Awaited<ReturnType<typeof createPaymentOrder>> | {
     provider: "MOCK";
@@ -436,6 +449,90 @@ export async function settleCapturedPayment(
   throw new ApiError(503, "We couldn't process the refund. Try again shortly.");
 }
 
+type CapturedEntity = { id?: string; amount?: unknown; currency?: unknown };
+
+function capturedPaise(value: unknown) {
+  const amount = typeof value === "number" ? value : Number(value);
+  return Number.isInteger(amount) && amount > 0 ? amount : null;
+}
+
+function mismatchReason(storedAmount: number, storedCurrency: string, capturedAmount: number | null, capturedCurrency: string) {
+  const amountDiffers = capturedAmount === null || capturedAmount !== storedAmount;
+  const currencyDiffers = capturedCurrency !== storedCurrency;
+  if (capturedAmount === null) return "UNREADABLE_CAPTURE" as const;
+  if (amountDiffers && currencyDiffers) return "AMOUNT_AND_CURRENCY_MISMATCH" as const;
+  if (currencyDiffers) return "CURRENCY_MISMATCH" as const;
+  return "AMOUNT_MISMATCH" as const;
+}
+
+/**
+ * A signed capture whose amount or currency does not match the stored order.
+ * The booking is not confirmed. A readable capture is refunded for the captured
+ * paise. An unreadable capture is left for manual review. Repeating the event
+ * does not create a second refund.
+ */
+export async function reconcileMismatchedCapture(
+  payment: { _id: unknown; bookingId: unknown; amount: number; currency?: string | null; status?: string; refundStatus?: string | null },
+  captured: CapturedEntity,
+  deps: CaptureSettlementDeps = {}
+): Promise<CaptureSettlement> {
+  const bookingId = String(payment.bookingId);
+  const booking = await Booking.findById(payment.bookingId);
+  if (!booking) throw new ApiError(404, "Booking not found.");
+  if (payment.status === "REFUNDED" || payment.refundStatus === "PROCESSED") {
+    return { outcome: "refunded", bookingId, refunded: true, refundStatus: "PROCESSED" };
+  }
+
+  const capturedAmount = capturedPaise(captured.amount);
+  const capturedCurrency = String(captured.currency ?? "").trim().toUpperCase();
+  const expectedCurrency = String(payment.currency || "INR").trim().toUpperCase();
+  const reason = mismatchReason(payment.amount, expectedCurrency, capturedAmount, capturedCurrency);
+  const paidBooking = isPaidBookingStatus(booking.status);
+  const manualReview = reason === "UNREADABLE_CAPTURE" || paidBooking;
+  console.info(JSON.stringify({
+    event: "payment_capture_mismatch",
+    bookingId,
+    reason,
+    outcome: manualReview ? "manual_review" : "refund",
+    expectedAmount: payment.amount,
+    expectedCurrency,
+    capturedAmount,
+    capturedCurrency,
+  }));
+  await Payment.updateOne(
+    { _id: payment._id },
+    {
+      $set: {
+        ...(captured.id && !paidBooking ? { paymentId: captured.id } : {}),
+        ...(capturedAmount !== null ? { capturedAmount } : {}),
+        ...(capturedCurrency ? { capturedCurrency } : {}),
+        reconciliationReason: reason,
+        reconciliationStatus: manualReview ? "MANUAL_REVIEW" : "REFUND_REQUESTED",
+      },
+    }
+  );
+  if (manualReview) {
+    return { outcome: "refund_pending", bookingId, refunded: true, refundStatus: "PENDING" };
+  }
+
+  await Booking.updateOne(
+    { _id: booking._id, status: { $in: ["PENDING", "EXPIRED"] } },
+    { $set: { status: "CANCELLED", cancelledAt: new Date() } }
+  );
+  const settled = await settlePaidRefund(booking, deps, {
+    force: true,
+    paymentId: captured.id,
+    refundAmountPaise: capturedAmount ?? undefined,
+  });
+  if (settled.refundStatus === "PROCESSED") {
+    return { outcome: "refunded", bookingId, refunded: true, refundStatus: "PROCESSED" };
+  }
+  if (settled.refundStatus === "PENDING") {
+    return { outcome: "refund_pending", bookingId, refunded: true, refundStatus: "PENDING" };
+  }
+  throw new ApiError(503, "We couldn't process the refund. Try again shortly.");
+}
+
 /** Expire a stale hold and cancel its unpaid Razorpay order when the official API supports it. */
 export async function releaseExpiredPaymentHold(bookingId: string, deps: CaptureSettlementDeps = {}) {
   if (!mongoose.isValidObjectId(bookingId)) return;
@@ -580,7 +677,7 @@ async function completeRefundAfterClaim(
 async function settlePaidRefund(
   booking: { _id: unknown; start: Date },
   deps: CancelBookingDeps,
-  opts: { force?: boolean; paymentId?: string } = {}
+  opts: { force?: boolean; paymentId?: string; refundAmountPaise?: number } = {}
 ): Promise<RefundSettlement> {
   const payment = await Payment.findOne({ bookingId: booking._id });
   if (!payment) return settlement(null);
@@ -616,7 +713,7 @@ async function settlePaidRefund(
         ...(opts.force ? { status: "PAID", paymentId: opts.paymentId || payment.paymentId } : {}),
         refundStatus: "PENDING",
         refundInFlight: true,
-        refundAmount: payment.amount,
+        refundAmount: opts.refundAmountPaise ?? payment.amount,
         refundRequestedAt: new Date(),
       },
       $unset: { refundFailedAt: 1 },
@@ -630,7 +727,7 @@ async function settlePaidRefund(
       if (latest.refundId) return settlement("PENDING");
       const listed = await listRefundsSafe(latest.paymentId || opts.paymentId || "", deps);
       const found = listed.find((row) => row.refundId);
-      if (found) return persistRefundResult(booking._id, latest._id, latest.amount, found);
+      if (found) return persistRefundResult(booking._id, latest._id, opts.refundAmountPaise ?? latest.amount, found);
       return settlement("PENDING");
     }
     return settlement(null);
@@ -641,7 +738,7 @@ async function settlePaidRefund(
       _id: claimed._id,
       paymentId: claimed.paymentId || opts.paymentId,
       orderId: claimed.orderId,
-      amount: claimed.amount,
+      amount: opts.refundAmountPaise ?? claimed.amount,
     },
     deps
   );

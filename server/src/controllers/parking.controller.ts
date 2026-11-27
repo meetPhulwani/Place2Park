@@ -11,7 +11,7 @@ import {
   checkAvailability,
   progressSpaceBookings,
 } from "../services/availability.js";
-import { computeQuote } from "../utils/pricing.js";
+import { publicQuote } from "../utils/pricing.js";
 import { ALLOWED_DURATIONS_MINS, isBookableStatus } from "../utils/constants.js";
 import { boundedText, publicSearchInput } from "../utils/request-input.js";
 
@@ -51,14 +51,38 @@ export function knownAreas(_req: Request, res: Response) {
 }
 
 /**
- * Distinct areas that already have public Place2Park listings.
- * Location autocomplete itself comes from Google Places in the browser.
- * Never includes street address or access notes.
+ * Destination autocomplete for seekers.
+ * Prefers Google Places (New) when GOOGLE_MAPS_API_KEY is set; falls back to
+ * localities that already have public listings. Never invents coordinates.
+ * Google rows need a follow-up Place Details call for lat/lng.
  */
 export async function suggestPlaces(req: Request, res: Response) {
   const q = boundedText(req.query.q, 120);
+  const sessionToken = boundedText(req.query.sessionToken, 80);
   if (q.length < 2) {
-    res.json({ success: true, data: { predictions: [] } });
+    res.json({ success: true, data: { predictions: [], sessionToken: sessionToken || null, provider: "none" } });
+    return;
+  }
+
+  const { autocompleteIndiaPlaces, googlePlacesConfigured } = await import("../services/google-places.js");
+  if (googlePlacesConfigured()) {
+    const found = await autocompleteIndiaPlaces(q, sessionToken || undefined);
+    const predictions = found.suggestions.map((item) => ({
+      id: `google:${item.placeId}`,
+      placeId: item.placeId,
+      mainText: item.mainText,
+      secondaryText: item.secondaryText,
+      category: item.category || undefined,
+      source: "google" as const,
+    }));
+    res.json({
+      success: true,
+      data: {
+        predictions,
+        sessionToken: found.sessionToken,
+        provider: found.status === "unavailable" ? "unavailable" : "google",
+      },
+    });
     return;
   }
 
@@ -97,7 +121,7 @@ export async function suggestPlaces(req: Request, res: Response) {
       .slice(0, 2)
       .join(", ");
     if (!mainText || seen.has(mainText.toLowerCase())) return [];
-    if (!Number.isFinite(row.lat) || !Number.isFinite(row.lng)) return [];
+    if (!Number.isFinite(row.lat) || !Number.isFinite(row.lng) || (row.lat === 0 && row.lng === 0)) return [];
     seen.add(mainText.toLowerCase());
     return [
       {
@@ -106,12 +130,38 @@ export async function suggestPlaces(req: Request, res: Response) {
         secondaryText,
         lat: row.lat,
         lng: row.lng,
+        category: "Area",
         source: "listing" as const,
       },
     ];
   });
 
-  res.json({ success: true, data: { predictions: fromListings.slice(0, 8) } });
+  res.json({
+    success: true,
+    data: { predictions: fromListings.slice(0, 8), sessionToken: sessionToken || null, provider: "listing" },
+  });
+}
+
+/** Resolves a Google placeId to real coordinates. Listing suggestions already include lat/lng. */
+export async function placeDetails(req: Request, res: Response) {
+  const placeId = boundedText(req.query.placeId, 256);
+  const sessionToken = boundedText(req.query.sessionToken, 80);
+  if (!placeId) throw new ApiError(400, "Choose a place from the suggestions.");
+  const { indiaPlaceDetails, googlePlacesConfigured } = await import("../services/google-places.js");
+  if (!googlePlacesConfigured()) throw new ApiError(503, "Place details are temporarily unavailable.");
+  const details = await indiaPlaceDetails(placeId, sessionToken || undefined);
+  if (!details) throw new ApiError(404, "That place could not be found. Try another suggestion.");
+  res.json({
+    success: true,
+    data: {
+      placeId: details.placeId,
+      name: details.name,
+      formattedAddress: details.formattedAddress,
+      lat: details.lat,
+      lng: details.lng,
+      category: details.category || undefined,
+    },
+  });
 }
 
 /** Public landing-page stats. */
@@ -207,22 +257,13 @@ export async function quote(req: Request, res: Response) {
   const spaceId = String(space._id);
   await progressSpaceBookings(spaceId);
   const check = await checkAvailability(spaceId, start, end);
-  const q = computeQuote(space.pricePerHour, durationMins);
   res.json({
     success: true,
     data: {
       available: check.ok,
       error: check.error ?? null,
       message: check.ok ? null : AVAILABILITY_ERROR_MESSAGES[check.error!],
-      quote: {
-        parkingFee: q.baseAmount,
-        platformFee: q.serviceFee,
-        total: q.totalAmount,
-        durationMins: q.durationMins,
-        baseAmount: q.baseAmount,
-        serviceFee: q.serviceFee,
-        totalAmount: q.totalAmount,
-      },
+      quote: publicQuote(space.pricePerHour, durationMins),
     },
   });
 }

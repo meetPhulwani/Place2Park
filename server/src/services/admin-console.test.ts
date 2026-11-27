@@ -251,6 +251,8 @@ describe("isolated admin console", () => {
       password: "Console1!ok",
       role: "DRIVER",
       phone: "9876543210",
+      acceptTerms: true,
+      acceptPrivacy: true,
     }, { send: async (msg) => { lastMail = msg.text; } });
     assert.equal(await User.exists({ email: owner.email }), null);
   });

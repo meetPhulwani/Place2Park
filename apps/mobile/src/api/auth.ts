@@ -1,5 +1,6 @@
 import type { ApiClient } from "./client";
 import { ApiRequestError } from "./client";
+import { mediaUrl } from "../lib/media-url";
 import type { AuthSession, AuthUser, EmailChallenge, GoogleRegistration, GoogleStart, SignupInput } from "../types/auth";
 
 const ROLES = new Set(["DRIVER", "HOST", "BOTH", "ADMIN"]);
@@ -24,6 +25,9 @@ export function parseUser(value: unknown): AuthUser {
     role: role as AuthUser["role"],
     status: user.status,
     phone: typeof user.phone === "string" ? user.phone : undefined,
+    ...(typeof user.image === "string" && user.image ? { image: mediaUrl(user.image) || user.image } : {}),
+    ...(typeof user.hostVerified === "boolean" ? { hostVerified: user.hostVerified } : {}),
+    ...(typeof user.createdAt === "string" ? { createdAt: user.createdAt } : {}),
   };
 }
 
@@ -145,10 +149,20 @@ export async function resendEmailCode(client: ApiClient, current: Pick<EmailChal
 }
 
 export async function signupAccount(client: ApiClient, input: SignupInput) {
+  // Allowlist only the fields signupSchema accepts. Consent is required by the API.
+  const body = {
+    name: input.name.trim(),
+    email: input.email.trim(),
+    password: input.password,
+    phone: input.phone,
+    role: input.role,
+    acceptTerms: input.acceptTerms === true,
+    acceptPrivacy: input.acceptPrivacy === true,
+  };
   const data = await client.request<unknown>("/auth/signup", {
     method: "POST",
     auth: false,
-    body: input,
+    body,
   });
   return parseSignupChallenge(data);
 }
@@ -162,11 +176,16 @@ export async function startGoogleSignIn(client: ApiClient, credential: string) {
   return parseGoogleStart(data);
 }
 
-export async function completeGoogleSignUp(client: ApiClient, registrationToken: string, role: SignupInput["role"]) {
+export async function completeGoogleSignUp(
+  client: ApiClient,
+  registrationToken: string,
+  role: SignupInput["role"],
+  consent: { acceptTerms: boolean; acceptPrivacy: boolean }
+) {
   const data = await client.request<unknown>("/auth/google/complete", {
     method: "POST",
     auth: false,
-    body: { registrationToken, role },
+    body: { registrationToken, role, acceptTerms: consent.acceptTerms, acceptPrivacy: consent.acceptPrivacy },
   });
   return parseAuthSession(data);
 }

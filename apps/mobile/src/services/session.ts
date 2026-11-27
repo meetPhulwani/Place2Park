@@ -55,6 +55,11 @@ export function invalidateStartup() {
   shared = null;
 }
 
+/** Cached bookings, payments, and host data belong to the signed-in account. */
+export function shouldClearSessionCache(previousStatus: SessionState["status"], nextStatus: SessionState["status"]) {
+  return previousStatus === "signed-in" && nextStatus !== "signed-in";
+}
+
 /** Clears this device only. Does not call the server revoke-all route. */
 export async function logoutLocal(clearToken: () => Promise<void>): Promise<SessionState> {
   await clearToken();

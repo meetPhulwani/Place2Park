@@ -1,18 +1,14 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight, CalendarCheck2, IndianRupee, ShieldCheck, Wallet } from "lucide-react";
-import { api, errorMessage } from "@/services/api";
+import { CalendarCheck2, IndianRupee, ShieldCheck, Wallet } from "lucide-react";
 import { useAuth } from "@/context/auth";
 import { Navbar } from "@/components/navbar";
 import { NoIndex } from "@/components/page-meta";
 import { Footer } from "@/components/footer";
-import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/toaster";
 
 export default function BecomeAHostPage() {
   const navigate = useNavigate();
-  const { user, loading, refresh } = useAuth();
-  const [busy, setBusy] = React.useState(false);
+  const { user, loading } = useAuth();
 
   React.useEffect(() => {
     document.title = "Become a host · Place2Park";
@@ -23,19 +19,6 @@ export default function BecomeAHostPage() {
     if (!user) navigate("/login?next=/become-a-host", { replace: true });
     else if (["HOST", "BOTH", "ADMIN"].includes(user.role)) navigate("/host", { replace: true });
   }, [user, loading, navigate]);
-
-  async function enable() {
-    setBusy(true);
-    try {
-      await api.post("/users/me/become-host");
-      toast.success("Host tools enabled — welcome aboard!");
-      await refresh();
-      navigate("/host", { replace: true });
-    } catch (e) {
-      toast.error(errorMessage(e, "Something went wrong."));
-      setBusy(false);
-    }
-  }
 
   return (
     <>
@@ -83,12 +66,8 @@ export default function BecomeAHostPage() {
         </div>
 
         <div className="mt-10 text-center">
-          <Button size="lg" variant="accent" onClick={enable} loading={busy}>
-            Enable host tools
-            <ArrowRight className="size-4" aria-hidden />
-          </Button>
-          <p className="mt-3 text-xs text-slate-400">
-            Enables host tools on your existing account. You can keep booking parking as usual.
+          <p className="text-sm text-slate-600">
+            The account type is chosen when the account is created. An existing seeker account cannot be converted into a keeper account.
           </p>
         </div>
       </main>

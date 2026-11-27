@@ -14,6 +14,8 @@ fs.mkdirSync(tempDir, { recursive: true });
 
 const UNIT = [
   "src/utils/pricing.test.ts",
+  "src/utils/geo.test.ts",
+  "src/utils/vehicle-fit.test.ts",
   "src/utils/async.test.ts",
   "src/utils/retry.test.ts",
   "src/app-root.test.ts",
@@ -30,7 +32,9 @@ const UNIT = [
   "src/config/cors.test.ts",
   "src/models/user-public.test.ts",
   "src/services/payments.test.ts",
+  "src/services/push.test.ts",
   "src/services/email.test.ts",
+  "src/services/google-identity.test.ts",
   "src/services/availability.test.ts",
 ];
 
@@ -46,6 +50,7 @@ const INTEGRATION = [
   "src/services/refunds-occupancy.test.ts",
   "src/services/auth-security.test.ts",
   "src/services/email-otp.test.ts",
+  "src/services/consent.test.ts",
   "src/services/security-remediation.test.ts",
   "src/services/support.test.ts",
   "src/services/faqs.test.ts",

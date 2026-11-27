@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { env } from "../config/env.js";
 import {
+  assertOutboundEmailReady,
   deliverPasswordResetLink,
   describeSmtpError,
   evaluateEmailDeliveryConfig,
@@ -236,6 +237,24 @@ describe("production email address policy", () => {
     assert.equal(report.sendEnabled, true);
     assert.equal(report.adminNotifyEnabled, true);
     assert.equal(report.adminRecipient, "ops@place2park.app");
+  });
+
+  it("fails closed in production when outbound email cannot send", () => {
+    assert.throws(
+      () => assertOutboundEmailReady({ ...smtpReady }, true),
+      (error: unknown) => error instanceof Error && /Outbound email must be configured/i.test(error.message)
+    );
+    assert.doesNotThrow(() =>
+      assertOutboundEmailReady(
+        {
+          ...smtpReady,
+          EMAIL_FROM: "Parkly <hello@place2park.app>",
+          ADMIN_NOTIFICATION_EMAIL: "ops@place2park.app",
+        },
+        true
+      )
+    );
+    assert.doesNotThrow(() => assertOutboundEmailReady({ ...smtpReady }, false));
   });
 
   it("warns and disables admin payout mail when ADMIN_NOTIFICATION_EMAIL is missing", () => {

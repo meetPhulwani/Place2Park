@@ -6,6 +6,7 @@ import { AdminAudit, Booking, Notification, ParkingSpace, Review, ReviewRequest,
 import { ApiError } from "../middleware/error.js";
 import { progressOneBooking } from "./availability.js";
 import { createBooking } from "./bookings.js";
+import { recordRegistrationConsent } from "./consent.js";
 import {
   assertCanTransact,
   ensureReviewRequests,
@@ -66,6 +67,7 @@ describe("two-sided reviews and vehicle arrival", () => {
       status: "VERIFIED",
     });
     spaceId = space._id as mongoose.Types.ObjectId;
+    await recordRegistrationConsent(String(driverId), "registration");
   });
 
   after(async () => {

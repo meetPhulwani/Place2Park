@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { router } from "expo-router";
-import { ApiRequestError, loginFailureMessage } from "../../src/api/client";
+import { ApiRequestError } from "../../src/api/client";
 import { AuthScreen } from "../../src/components/auth-screen";
 import { Button } from "../../src/components/button";
 import { Field } from "../../src/components/field";
@@ -9,6 +9,7 @@ import { Notice } from "../../src/components/notice";
 import { TextLink } from "../../src/components/legal-links";
 import { loginIssues } from "../../src/lib/account-rules";
 import { createSubmitLock } from "../../src/lib/submit-lock";
+import { loginFailureMessage } from "../../src/lib/user-facing-errors";
 import { useAuth } from "../../src/services/auth-context";
 
 const submitLock = createSubmitLock();
@@ -63,6 +64,7 @@ export default function LoginScreen() {
         value={password}
         onChangeText={setPassword}
         secureTextEntry
+        passwordToggle
         autoComplete="password"
         textContentType="password"
         error={passwordError}

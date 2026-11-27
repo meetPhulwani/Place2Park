@@ -26,8 +26,22 @@ export interface PlacePrediction {
   id: string;
   mainText: string;
   secondaryText: string;
+  /** Google Place ID when source is google — resolve via place details for coordinates. */
+  placeId?: string;
+  category?: string;
+  source?: "google" | "listing";
+  /** Present for listing-area fallbacks; omitted for Google autocomplete until details. */
+  lat?: number;
+  lng?: number;
+}
+
+export interface PlaceDetails {
+  placeId: string;
+  name: string;
+  formattedAddress: string;
   lat: number;
   lng: number;
+  category?: string;
 }
 
 export interface SearchCenter {
@@ -83,6 +97,9 @@ export interface ListingDetail {
   covered: boolean;
   level: string;
   vehicleTypes: string[];
+  vehicleTypeCodes: ("CAR" | "BIKE")[];
+  minDurationMins: number;
+  maxDurationMins: number;
   amenities: string[];
   lengthFt: number | null;
   widthFt: number | null;

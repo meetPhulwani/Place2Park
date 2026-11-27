@@ -7,6 +7,9 @@ export interface AuthUser {
   role: AccountRole;
   status: string;
   phone?: string;
+  image?: string;
+  hostVerified?: boolean;
+  createdAt?: string;
 }
 
 export interface EmailChallenge {
@@ -38,4 +41,6 @@ export interface SignupInput {
   password: string;
   phone: string;
   role: "DRIVER" | "HOST" | "BOTH";
+  acceptTerms: boolean;
+  acceptPrivacy: boolean;
 }

@@ -69,7 +69,7 @@ export default function TermsPage() {
               Place2Park is a parking marketplace. A person can search for a parking space and book it. A person who lists a space can receive earnings from a completed booking. The person who books parks their own vehicle and keeps their keys.
             </p>
             <p className="mt-3 text-muted">
-              These terms describe the booking, payment, cancellation, refund, payout, and account behaviour that the website and its API implement. Signup, Google registration, and sign-in do not show a terms checkbox, and the product does not store a record that a person accepted this page. Reading this page is how a person can see the rules before they book or list a space.
+              These terms describe the booking, payment, cancellation, refund, payout, and account behaviour that the website and its API implement. Creating an account, including with Google, asks for a separate acknowledgement of these terms and of the Privacy Policy. The product stores the document version, whether it was accepted or withdrawn, and the time of that action. Signing in to an existing account does not ask again. Whether a later change to this page requires a new acknowledgement is a legal decision and is not decided by this page.
             </p>
             <p className="mt-3 text-muted">
               The description is written with the Information Technology Act, 2000, the Indian Contract Act, 1872, the Consumer Protection Act, 2019, the Consumer Protection (E-Commerce) Rules, 2020, and the Digital Personal Data Protection Act, 2023, in mind. It is not a certificate that every obligation under those laws has been met.

@@ -20,6 +20,7 @@ const emailOtpPendingSchema = new Schema(
     consumed: { type: Boolean, default: false },
     /** Stored so a taken email or phone returns the same payload without creating an account. */
     inert: { type: Boolean, default: false },
+    consentAccepted: { type: Boolean, default: false },
   },
   { timestamps: true }
 );

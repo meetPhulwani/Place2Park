@@ -54,6 +54,8 @@ export default function SignupPage() {
   const chosen = (location.state as { role?: unknown } | null)?.role;
   const role = isSignupRole(chosen) ? chosen : null;
   const [form, setForm] = React.useState({ name: "", email: "", password: "", phone: "" });
+  const [acceptTerms, setAcceptTerms] = React.useState(false);
+  const [acceptPrivacy, setAcceptPrivacy] = React.useState(false);
   const [confirmPassword, setConfirmPassword] = React.useState("");
   const [errors, setErrors] = React.useState<Record<string, string>>({});
   const [formError, setFormError] = React.useState<string | null>(null);
@@ -88,6 +90,8 @@ export default function SignupPage() {
     if (passwordError) next.password = passwordError;
     if (form.password !== confirmPassword) next.confirmPassword = "Passwords do not match.";
     if (!isIndianMobile(form.phone)) next.phone = "Enter a valid 10-digit mobile number.";
+    if (!acceptTerms) next.acceptTerms = "Accept the Terms & Conditions.";
+    if (!acceptPrivacy) next.acceptPrivacy = "Acknowledge the Privacy Policy.";
     if (Object.keys(next).length) {
       setErrors(next);
       return;
@@ -95,7 +99,7 @@ export default function SignupPage() {
     setErrors({});
     setLoading(true);
     try {
-      const { data } = await api.post("/auth/signup", { ...form, role });
+      const { data } = await api.post("/auth/signup", { ...form, role, acceptTerms, acceptPrivacy });
       saveEmailOtpChallenge(data.data);
       rememberAuthMethod("password");
       navigate("/signup/verify-email");
@@ -209,6 +213,16 @@ export default function SignupPage() {
             />
             <FieldError error={errors.confirmPassword} />
           </div>
+          <label className="flex items-start gap-2 text-sm text-slate-600">
+            <input type="checkbox" checked={acceptTerms} onChange={(event) => setAcceptTerms(event.target.checked)} />
+            <span>I have read and agree to the <Link href="/terms-and-conditions" className="font-medium text-brand-700">Terms & Conditions</Link>.</span>
+          </label>
+          <FieldError error={errors.acceptTerms} />
+          <label className="flex items-start gap-2 text-sm text-slate-600">
+            <input type="checkbox" checked={acceptPrivacy} onChange={(event) => setAcceptPrivacy(event.target.checked)} />
+            <span>I have read and acknowledge the <Link href="/privacy-policy" className="font-medium text-brand-700">Privacy Policy</Link>.</span>
+          </label>
+          <FieldError error={errors.acceptPrivacy} />
           <Button type="submit" variant="accent" size="lg" className="w-full" loading={loading}>
             Create account
           </Button>

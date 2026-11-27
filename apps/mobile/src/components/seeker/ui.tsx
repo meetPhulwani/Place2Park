@@ -1,17 +1,42 @@
 import type { ReactNode } from "react";
-import { Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { Modal, Platform, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { colors } from "../../constants/theme";
+import { colors, fonts, layout, tabBarClearance, type } from "../../constants/theme";
 import { formatHourlyPrice } from "../../lib/money";
+import { EmptyState, FilterChip, LoadingSkeleton, SearchBar, SectionHeader } from "../ui";
 
-export function Screen({ children, scroll = false }: { children: ReactNode; scroll?: boolean }) {
+export { EmptyState, LoadingSkeleton, SearchBar, SectionHeader };
+export { FilterChip as Chip };
+export { LoadingSkeleton as SkeletonBlock };
+
+export function Screen({
+  children,
+  scroll = false,
+  refreshing = false,
+  onRefresh,
+  tabInset = false,
+}: {
+  children: ReactNode;
+  scroll?: boolean;
+  refreshing?: boolean;
+  onRefresh?: () => void;
+  /** Extra space so a floating tab bar does not cover the last row (iOS only). */
+  tabInset?: boolean;
+}) {
   const insets = useSafeAreaInsets();
+  const needsTabClearance = tabInset && Platform.OS === "ios";
+  const bottomPad = needsTabClearance
+    ? tabBarClearance(insets.bottom) + layout.tabBarContentGap
+    : insets.bottom + layout.gap;
   if (scroll) {
     return (
       <ScrollView
         style={styles.screen}
-        contentContainerStyle={[styles.scroll, { paddingTop: insets.top + 16, paddingBottom: insets.bottom + 28 }]}
+        contentContainerStyle={[styles.scroll, { paddingTop: insets.top + layout.gap, paddingBottom: bottomPad }]}
+        keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
+        automaticallyAdjustKeyboardInsets
+        refreshControl={onRefresh ? <RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.blue} colors={[colors.blue]} /> : undefined}
       >
         {children}
       </ScrollView>
@@ -20,25 +45,44 @@ export function Screen({ children, scroll = false }: { children: ReactNode; scro
   return <View style={[styles.screen, { paddingTop: insets.top }]}>{children}</View>;
 }
 
-export function Header({ title, subtitle, onBack }: { title: string; subtitle?: string; onBack?: () => void }) {
+export function Header({
+  title,
+  subtitle,
+  onBack,
+  inset = false,
+  action,
+}: {
+  title: string;
+  subtitle?: string;
+  onBack?: () => void;
+  inset?: boolean;
+  action?: ReactNode;
+}) {
   return (
-    <View style={styles.header}>
+    <View style={[styles.header, inset ? styles.headerInset : null]}>
       {onBack ? (
-        <Pressable accessibilityRole="button" onPress={onBack} style={styles.back}>
+        <Pressable accessibilityRole="button" onPress={onBack} style={styles.back} hitSlop={8}>
           <Text style={styles.backLabel}>Back</Text>
         </Pressable>
       ) : null}
-      <Text style={styles.headerTitle}>{title}</Text>
+      <View style={styles.headerRow}>
+        <Text style={[type.screen, styles.headerTitle]}>{title}</Text>
+        {action ? <View style={styles.headerAction}>{action}</View> : null}
+      </View>
       {subtitle ? <Text style={styles.headerSubtitle}>{subtitle}</Text> : null}
     </View>
   );
 }
 
-export function SearchBar({ label, onPress }: { label: string; onPress: () => void }) {
+/** Section title with an optional trailing control (Edit / Done). */
+export function SectionToolbar({ title, action }: { title: string; action?: ReactNode }) {
   return (
-    <Pressable accessibilityRole="search" onPress={onPress} style={styles.search}>
-      <Text style={styles.searchLabel}>{label}</Text>
-    </Pressable>
+    <View style={styles.sectionToolbar}>
+      <View style={styles.sectionToolbarCopy}>
+        <Text style={type.section}>{title}</Text>
+      </View>
+      {action ? <View style={styles.sectionToolbarAction}>{action}</View> : null}
+    </View>
   );
 }
 
@@ -51,37 +95,10 @@ export function RatingText({ average, count }: { average: number; count: number 
   return <Text style={styles.rating}>{average.toFixed(1)} · {count}</Text>;
 }
 
-export function Chip({ label, selected, onPress }: { label: string; selected?: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected }} onPress={onPress} style={[styles.chip, selected && styles.chipOn]}>
-      <Text style={[styles.chipLabel, selected && styles.chipLabelOn]}>{label}</Text>
-    </Pressable>
-  );
-}
-
-export function SkeletonBlock() {
-  return (
-    <View style={styles.skeletonCard}>
-      <View style={styles.skeletonPhoto} />
-      <View style={styles.skeletonLine} />
-      <View style={[styles.skeletonLine, styles.skeletonShort]} />
-    </View>
-  );
-}
-
-export function EmptyState({ title, body }: { title: string; body: string }) {
-  return (
-    <View style={styles.state}>
-      <Text style={styles.stateTitle}>{title}</Text>
-      <Text style={styles.stateBody}>{body}</Text>
-    </View>
-  );
-}
-
 export function ErrorState({ message, onRetry }: { message: string; onRetry?: () => void }) {
   return (
     <View style={styles.state}>
-      <Text style={styles.stateTitle}>Something went wrong</Text>
+      <Text style={type.section}>Something went wrong</Text>
       <Text style={styles.stateBody}>{message}</Text>
       {onRetry ? (
         <Pressable accessibilityRole="button" onPress={onRetry} style={styles.retry}>
@@ -96,73 +113,82 @@ export function Sheet({ visible, title, onClose, children }: { visible: boolean;
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
-      <Pressable style={styles.backdrop} onPress={onClose} />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + 16 }]}>
-        <Text style={styles.sheetTitle}>{title}</Text>
-        {children}
+      <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
+      <View style={[styles.sheet, { paddingBottom: insets.bottom + layout.gap, maxHeight: "88%" }]}>
+        <View style={styles.handle} />
+        <Text style={type.section}>{title}</Text>
+        <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={styles.sheetBody}>
+          {children}
+        </ScrollView>
       </View>
     </Modal>
+  );
+}
+
+export function Cluster({ children }: { children: ReactNode }) {
+  return <View style={styles.cluster}>{children}</View>;
+}
+
+export function TextCard({ title, body, children }: { title: string; body?: string; children?: ReactNode }) {
+  return (
+    <View style={styles.textCard}>
+      <Text style={styles.textCardTitle}>{title}</Text>
+      {body ? <Text style={styles.textCardBody}>{body}</Text> : null}
+      {children}
+    </View>
   );
 }
 
 export function ViewToggle({ mode, onChange }: { mode: "list" | "map"; onChange: (mode: "list" | "map") => void }) {
   return (
     <View style={styles.toggle}>
-      <Chip label="List" selected={mode === "list"} onPress={() => onChange("list")} />
-      <Chip label="Map" selected={mode === "map"} onPress={() => onChange("map")} />
+      <FilterChip label="List" selected={mode === "list"} onPress={() => onChange("list")} />
+      <FilterChip label="Map" selected={mode === "map"} onPress={() => onChange("map")} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.white },
-  scroll: { paddingHorizontal: 20, gap: 16 },
-  header: { paddingHorizontal: 20, paddingBottom: 8, gap: 4 },
-  back: { minHeight: 44, justifyContent: "center", alignSelf: "flex-start" },
-  backLabel: { color: colors.blue, fontWeight: "700", fontSize: 16 },
-  headerTitle: { color: colors.midnight, fontSize: 28, fontWeight: "800" },
-  headerSubtitle: { color: colors.muted, fontSize: 14 },
-  search: {
-    minHeight: 56,
-    borderRadius: 16,
-    backgroundColor: colors.midnight,
-    justifyContent: "center",
-    paddingHorizontal: 18,
-  },
-  searchLabel: { color: colors.white, fontSize: 16, fontWeight: "600" },
-  price: { color: colors.blue, fontSize: 16, fontWeight: "800" },
-  rating: { color: colors.midnight, fontSize: 13, fontWeight: "700" },
-  muted: { color: colors.muted, fontSize: 13 },
-  chip: {
-    minHeight: 40,
-    paddingHorizontal: 14,
-    borderRadius: 999,
-    borderWidth: 1,
-    borderColor: colors.line,
+  scroll: { paddingHorizontal: layout.screen, gap: layout.gap },
+  header: { paddingTop: layout.tight, paddingBottom: layout.tight, gap: layout.micro, alignSelf: "stretch" },
+  headerInset: { paddingHorizontal: layout.screen },
+  headerRow: { flexDirection: "row", alignItems: "center", gap: 12 },
+  headerTitle: { flex: 1, flexShrink: 1 },
+  headerAction: { flexShrink: 0, minHeight: layout.hit, justifyContent: "center" },
+  back: { minHeight: layout.hit, justifyContent: "center", alignSelf: "flex-start", marginBottom: 2 },
+  backLabel: { color: colors.blue, fontFamily: fonts.semibold, fontSize: 15, lineHeight: 20 },
+  headerSubtitle: { color: colors.muted, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
+  sectionToolbar: {
+    flexDirection: "row",
     alignItems: "center",
-    justifyContent: "center",
-    backgroundColor: colors.white,
+    justifyContent: "space-between",
+    gap: 12,
+    minHeight: layout.hit,
   },
-  chipOn: { backgroundColor: colors.blue, borderColor: colors.blue },
-  chipLabel: { color: colors.midnight, fontWeight: "700", fontSize: 14 },
-  chipLabelOn: { color: colors.white },
-  skeletonCard: { gap: 8, padding: 12, borderRadius: 16, borderWidth: 1, borderColor: colors.line },
-  skeletonPhoto: { height: 120, borderRadius: 12, backgroundColor: "#EEF2F6" },
-  skeletonLine: { height: 14, borderRadius: 7, backgroundColor: "#EEF2F6" },
-  skeletonShort: { width: "45%" },
-  state: { paddingVertical: 28, gap: 8, alignItems: "flex-start" },
-  stateTitle: { color: colors.midnight, fontSize: 18, fontWeight: "800" },
-  stateBody: { color: colors.muted, fontSize: 15, lineHeight: 22 },
-  retry: { minHeight: 44, justifyContent: "center" },
-  retryLabel: { color: colors.blue, fontWeight: "700" },
-  backdrop: { flex: 1, backgroundColor: "rgba(21, 26, 38, 0.4)" },
+  sectionToolbarCopy: { flex: 1, justifyContent: "center" },
+  sectionToolbarAction: { flexShrink: 0, minHeight: layout.hit, justifyContent: "center" },
+  price: { color: colors.charcoal, fontFamily: fonts.bold, fontSize: 17 },
+  rating: { color: colors.charcoal, fontFamily: fonts.medium, fontSize: 13 },
+  muted: { color: colors.muted, fontFamily: fonts.regular, fontSize: 13 },
+  state: { paddingVertical: 28, gap: layout.tight, alignItems: "flex-start", alignSelf: "stretch" },
+  stateBody: { color: colors.muted, fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
+  retry: { minHeight: layout.hit, justifyContent: "center" },
+  retryLabel: { color: colors.blue, fontFamily: fonts.semibold, fontSize: 15 },
+  backdrop: { flex: 1, backgroundColor: "rgba(23, 28, 38, 0.4)" },
   sheet: {
     backgroundColor: colors.white,
-    borderTopLeftRadius: 20,
-    borderTopRightRadius: 20,
-    padding: 20,
+    borderTopLeftRadius: layout.radius,
+    borderTopRightRadius: layout.radius,
+    paddingHorizontal: layout.screen,
+    paddingTop: 12,
     gap: 12,
   },
-  sheetTitle: { color: colors.midnight, fontSize: 18, fontWeight: "800" },
-  toggle: { flexDirection: "row", gap: 8 },
+  handle: { width: 36, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: "center" },
+  sheetBody: { gap: 12, paddingBottom: 4 },
+  toggle: { flexDirection: "row", alignItems: "center", gap: layout.tight },
+  cluster: { flexDirection: "row", flexWrap: "wrap", alignItems: "center", gap: layout.tight },
+  textCard: { borderWidth: 1, borderColor: colors.border, borderRadius: layout.radius, padding: layout.gap, gap: 6, backgroundColor: colors.white },
+  textCardTitle: { color: colors.charcoal, fontFamily: fonts.semibold, fontSize: 15, lineHeight: 22 },
+  textCardBody: { color: colors.muted, fontFamily: fonts.regular, fontSize: 14, lineHeight: 20 },
 });

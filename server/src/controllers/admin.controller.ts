@@ -8,6 +8,7 @@ import { sendSmtpTestMessage } from "../services/email.js";
 import { applyListingModeration } from "../services/listings.js";
 import { listingStatus } from "../utils/request-input.js";
 import { OPEN_PAYOUT_STATUSES } from "../utils/constants.js";
+import { adminConsentLog } from "../services/consent.js";
 
 export async function metrics(_req: AuthedRequest, res: Response) {
   const monthStart = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
@@ -61,6 +62,12 @@ export async function listUsers(_req: AuthedRequest, res: Response) {
       })),
     },
   });
+}
+
+export async function userConsent(req: AuthedRequest, res: Response) {
+  const user = await User.findById(req.params.id).select("_id");
+  if (!user) throw new ApiError(404, "User not found.");
+  res.json({ success: true, data: { events: await adminConsentLog(String(user._id)) } });
 }
 
 export async function setUserStatus(req: AuthedRequest, res: Response) {

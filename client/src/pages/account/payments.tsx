@@ -8,6 +8,12 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatDateTime, formatINR } from "@/lib/utils";
 
+function receiptText(payment: Payment & { receiptEligible?: boolean; parkingFee?: number; serviceFee?: number; totalAmount?: number; refundStatus?: string | null }) {
+  if (payment.status === "REFUNDED" || payment.refundStatus === "PENDING" || payment.refundStatus === "PROCESSED") return "Refunded";
+  if (!payment.receiptEligible) return "Not available";
+  return `Parking ${formatINR(payment.parkingFee ?? 0)} · service fee ${formatINR(payment.serviceFee ?? 0)} · paid ${formatINR(payment.totalAmount ?? payment.amount)}`;
+}
+
 const statusVariant: Record<string, "success" | "warning" | "danger" | "neutral"> = {
   PAID: "success",
   CREATED: "warning",
@@ -51,6 +57,7 @@ export default function PaymentsPage() {
                 <th className="px-5 py-3.5 font-medium">Amount</th>
                 <th className="px-5 py-3.5 font-medium">Method</th>
                 <th className="px-5 py-3.5 font-medium">Status</th>
+                <th className="px-5 py-3.5 font-medium">Receipt</th>
               </tr>
             </thead>
             <tbody>
@@ -72,6 +79,9 @@ export default function PaymentsPage() {
                   </td>
                   <td className="px-5 py-3.5">
                     <Badge variant={statusVariant[p.status] ?? "neutral"}>{p.status}</Badge>
+                  </td>
+                  <td className="px-5 py-3.5 text-xs text-slate-500">
+                    {receiptText(p)}
                   </td>
                 </tr>
               ))}

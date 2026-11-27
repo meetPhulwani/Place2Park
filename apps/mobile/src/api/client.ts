@@ -5,12 +5,14 @@ export const TIMEOUT_MESSAGE = "The server took too long to respond. Please try 
 export class ApiRequestError extends Error {
   readonly status: number | null;
   readonly fieldErrors: Record<string, string>;
+  readonly code: string | null;
 
-  constructor(message: string, status: number | null, fieldErrors: Record<string, string> = {}) {
+  constructor(message: string, status: number | null, fieldErrors: Record<string, string> = {}, code: string | null = null) {
     super(message);
     this.name = "ApiRequestError";
     this.status = status;
     this.fieldErrors = fieldErrors;
+    this.code = code;
   }
 }
 
@@ -49,13 +51,6 @@ export function messageFrom(payload: unknown, status: number): string {
 export function errorCodeFrom(payload: unknown): string | null {
   if (!isRecord(payload) || typeof payload.code !== "string" || !payload.code.trim()) return null;
   return payload.code;
-}
-
-/** Shown on the login screen. Configuration failures stay visible. Secrets are never included. */
-export function loginFailureMessage(err: unknown): string {
-  if (err instanceof ApiRequestError) return err.message;
-  if (err instanceof Error && err.message.includes("EXPO_PUBLIC_API_URL")) return err.message;
-  return "Something went wrong. Please try again.";
 }
 
 function devRequestLog(details: { url: string; status: number | null; code: string | null; message: string }) {
@@ -131,7 +126,7 @@ export function createApiClient(options: {
       if (!response.ok || !isRecord(payload) || payload.success !== true) {
         const message = messageFrom(payload, response.status);
         devRequestLog({ url, status: response.status, code: errorCodeFrom(payload), message });
-        throw new ApiRequestError(message, response.status, fieldErrorsFrom(payload));
+        throw new ApiRequestError(message, response.status, fieldErrorsFrom(payload), errorCodeFrom(payload));
       }
       return payload.data as T;
     },

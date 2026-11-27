@@ -579,8 +579,21 @@ export async function deliverPasswordResetLink(
   throw new Error("Email is not configured");
 }
 
-if (isProd) {
-  for (const line of evaluateEmailDeliveryConfig(env, true).warnings) {
+/**
+ * Production must be able to deliver OTP codes. Fail closed at boot so a
+ * misconfigured Resend/SMTP host cannot accept password login/signup that then 503s.
+ */
+export function assertOutboundEmailReady(cfg: SmtpAuthConfig = env, production = isProd) {
+  if (!production) return;
+  const report = evaluateEmailDeliveryConfig(cfg, true);
+  for (const line of report.warnings) {
     console.warn(line);
   }
+  if (!report.sendEnabled) {
+    throw new Error(
+      "Outbound email must be configured in production (RESEND_API_KEY or SMTP_* with a verified EMAIL_FROM). OTP login and signup will fail without it."
+    );
+  }
 }
+
+assertOutboundEmailReady();

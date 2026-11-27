@@ -6,9 +6,13 @@ export type TokenStore = {
   clear(): Promise<void>;
 };
 
+export type SecureStoreSetOptions = {
+  keychainAccessible?: number;
+};
+
 type SecureStoreApi = {
   getItemAsync(key: string): Promise<string | null>;
-  setItemAsync(key: string, value: string): Promise<void>;
+  setItemAsync(key: string, value: string, options?: SecureStoreSetOptions): Promise<void>;
   deleteItemAsync(key: string): Promise<void>;
 };
 
@@ -27,11 +31,14 @@ export function createMemoryTokenStore(): TokenStore {
   };
 }
 
-/** Wraps Expo SecureStore. The access JWT is the only value stored. */
-export function createSecureTokenStore(native: SecureStoreApi): TokenStore {
+/**
+ * Wraps Expo SecureStore. The access JWT is the only value stored.
+ * When options are provided (device-only / unlocked), they apply on write.
+ */
+export function createSecureTokenStore(native: SecureStoreApi, writeOptions?: SecureStoreSetOptions): TokenStore {
   return {
     get: () => native.getItemAsync(ACCESS_TOKEN_KEY),
-    set: (token) => native.setItemAsync(ACCESS_TOKEN_KEY, token),
+    set: (token) => native.setItemAsync(ACCESS_TOKEN_KEY, token, writeOptions),
     clear: () => native.deleteItemAsync(ACCESS_TOKEN_KEY),
   };
 }

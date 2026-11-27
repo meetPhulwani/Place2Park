@@ -52,6 +52,7 @@ export default function ResetPasswordScreen() {
         value={password}
         onChangeText={setPassword}
         secureTextEntry
+        passwordToggle
         autoComplete="new-password"
         textContentType="newPassword"
         error={errors.password}

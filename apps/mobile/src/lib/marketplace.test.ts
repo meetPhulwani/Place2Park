@@ -1,0 +1,64 @@
+import assert from "node:assert/strict";
+import { describe, it } from "node:test";
+import { parseHostEarnings, parseNotifications, parsePendingReviews, parseSupportCase } from "./marketplace.js";
+
+describe("host earnings", () => {
+  it("reads server totals and hides nothing that was not returned", () => {
+    const earnings = parseHostEarnings({
+      gross: 10000,
+      platformFees: 1000,
+      calculatedCompleted: 9000,
+      upcomingEarnings: 2000,
+      paidAmount: 0,
+      automaticTransfers: false,
+      payoutProfile: { accountLast4: "1098", verified: false },
+    });
+    assert.equal(earnings.net, 9000);
+    assert.equal(earnings.platformFees, 1000);
+    assert.equal(earnings.accountLast4, "1098");
+    assert.equal(earnings.automaticTransfers, false);
+  });
+});
+
+describe("notifications", () => {
+  it("shows the title and body and leaves private booking data out", () => {
+    const notes = parseNotifications({
+      notifications: [{ id: "n1", title: "Payment received", body: "Your booking is confirmed.", data: { accessCode: "123456", address: "12 Private Lane", vehiclePlate: "MH01AB1234" } }],
+    });
+    const encoded = JSON.stringify(notes);
+    assert.equal(notes[0]?.title, "Payment received");
+    assert.equal(encoded.includes("123456"), false);
+    assert.equal(encoded.includes("Private Lane"), false);
+    assert.equal(encoded.includes("MH01AB1234"), false);
+  });
+});
+
+describe("support cases", () => {
+  it("keeps the public reply and drops fields the screen does not render", () => {
+    const detail = parseSupportCase({
+      id: "case1",
+      kind: "SUPPORT",
+      reference: "T-100",
+      subject: "Gate code",
+      status: "AWAITING_USER",
+      accessCode: "654321",
+      messages: [{ id: "m1", body: "Which booking code?", visibility: "PUBLIC", createdAt: "2026-11-21T00:00:00.000Z" }],
+    });
+    const encoded = JSON.stringify(detail);
+    assert.equal(detail?.status, "AWAITING_USER");
+    assert.equal(detail?.messages[0]?.body, "Which booking code?");
+    assert.equal(encoded.includes("654321"), false);
+  });
+});
+
+describe("pending reviews", () => {
+  it("keeps the server skip allowance", () => {
+    const pending = parsePendingReviews({
+      skipsRemaining: 2,
+      blocked: false,
+      requests: [{ id: "r1", bookingId: "b1", authorRole: "DRIVER", spaceTitle: "Bandra", prompt: "How was it?" }],
+    });
+    assert.equal(pending.skipsRemaining, 2);
+    assert.equal(pending.requests[0]?.bookingId, "b1");
+  });
+});

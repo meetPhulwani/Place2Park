@@ -2,7 +2,7 @@ import type { Request, Response } from "express";
 import crypto from "node:crypto";
 import bcrypt from "bcryptjs";
 import { isTimeoutError } from "../utils/async.js";
-import { verifyGoogleIdToken } from "../services/google-identity.js";
+import { googleIdTokenAudiences, verifyGoogleIdToken } from "../services/google-identity.js";
 import { User } from "../models/index.js";
 import { ApiError } from "../middleware/error.js";
 import { signToken, type AuthedRequest } from "../middleware/auth.js";
@@ -26,14 +26,16 @@ function publicUser(u: InstanceType<typeof User>) {
 
 /** Checks the signup fields and emails a code. The account is created only after that code matches. */
 export async function signup(req: Request, res: Response) {
-  const { name, email, password, role, phone } = req.body as {
+  const { name, email, password, role, phone, acceptTerms, acceptPrivacy } = req.body as {
     name: string;
     email: string;
     password: string;
     role: "DRIVER" | "HOST" | "BOTH";
     phone: string;
+    acceptTerms?: boolean;
+    acceptPrivacy?: boolean;
   };
-  const challenge = await startSignupEmailOtp({ name, email, password, role, phone });
+  const challenge = await startSignupEmailOtp({ name, email, password, role, phone, acceptTerms, acceptPrivacy });
   res.json({ success: true, data: challenge });
 }
 
@@ -68,11 +70,16 @@ export async function login(req: Request, res: Response) {
  * Existing accounts receive an email code. New Google identities must finish registration.
  */
 export async function googleLogin(req: Request, res: Response) {
-  if (!env.GOOGLE_CLIENT_ID) throw new ApiError(503, "Google login isn't configured.");
+  const audiences = googleIdTokenAudiences({
+    webClientId: env.GOOGLE_CLIENT_ID,
+    iosClientId: env.GOOGLE_IOS_CLIENT_ID,
+    androidClientId: env.GOOGLE_ANDROID_CLIENT_ID,
+  });
+  if (audiences.length === 0) throw new ApiError(503, "Google login isn't configured.");
   const { credential } = req.body as { credential: string };
   let payload;
   try {
-    const ticket = await verifyGoogleIdToken(credential, env.GOOGLE_CLIENT_ID);
+    const ticket = await verifyGoogleIdToken(credential, audiences);
     payload = ticket.getPayload();
   } catch (err) {
     if (isTimeoutError(err)) throw new ApiError(503, "Google sign-in took too long. Try again.");
@@ -109,8 +116,13 @@ export async function googleLogin(req: Request, res: Response) {
 
 /** Finishes Google registration with the role the person selected. */
 export async function googleRegister(req: Request, res: Response) {
-  const { registrationToken, role } = req.body as { registrationToken: string; role: "DRIVER" | "HOST" | "BOTH" };
-  const user = await completeGoogleRegistration(registrationToken, role);
+  const { registrationToken, role, acceptTerms, acceptPrivacy } = req.body as {
+    registrationToken: string;
+    role: "DRIVER" | "HOST" | "BOTH";
+    acceptTerms?: boolean;
+    acceptPrivacy?: boolean;
+  };
+  const user = await completeGoogleRegistration(registrationToken, role, { acceptTerms, acceptPrivacy });
   res.status(201).json({ success: true, data: { token: issueToken(user), user: publicUser(user) } });
 }
 

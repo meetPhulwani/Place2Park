@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { router, useLocalSearchParams, type Href } from "expo-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchFavorites, searchParking, toggleFavorite } from "../../src/api/parking";
@@ -7,7 +7,9 @@ import { Button } from "../../src/components/button";
 import { Field } from "../../src/components/field";
 import { ListingCard } from "../../src/components/seeker/listing-card";
 import { ParkingMap } from "../../src/components/seeker/parking-map";
-import { Chip, EmptyState, ErrorState, Header, Screen, Sheet, SkeletonBlock, ViewToggle } from "../../src/components/seeker/ui";
+import { Chip, EmptyState, ErrorState, Header, Screen, SectionHeader, Sheet, SkeletonBlock, ViewToggle } from "../../src/components/seeker/ui";
+import { layout } from "../../src/constants/theme";
+import { isUsableCoordinate } from "../../src/lib/explore-location";
 import { listPhase, markersFor, selectedListing } from "../../src/lib/listings";
 import { applyReturnedSort, draftFromParams, searchQuery } from "../../src/lib/search";
 import type { SearchDraft } from "../../src/types/listing";
@@ -56,6 +58,10 @@ export default function ResultsScreen() {
   const phase = listPhase(results.isPending ? "pending" : results.isError ? "error" : "success", ordered.length);
   const selected = selectedListing(ordered, selectedId);
   const savedIds = new Set((saved.data ?? []).map((space) => space.id));
+  const destination =
+    draft.lat != null && draft.lng != null && isUsableCoordinate(draft.lat, draft.lng)
+      ? { lat: draft.lat, lng: draft.lng, label: draft.label || draft.q || "Destination" }
+      : null;
 
   function apply(next: Partial<SearchDraft>) {
     const merged = { ...draft, ...next };
@@ -78,7 +84,7 @@ export default function ResultsScreen() {
 
   return (
     <Screen>
-      <Header title={draft.label || draft.q || "Parking"} subtitle="Same listings as the Place2Park search." onBack={() => router.back()} />
+      <Header inset title={draft.label || draft.q || "Parking"} subtitle="Same listings as the Place2Park search." onBack={() => router.back()} />
       <View style={styles.toolbar}>
         <ViewToggle mode={mode} onChange={setMode} />
         <Chip label="Filters" selected={filtersOpen} onPress={() => setFiltersOpen(true)} />
@@ -105,7 +111,13 @@ export default function ResultsScreen() {
       ) : null}
       {phase === "results" && mode === "map" ? (
         <View style={styles.mapWrap}>
-          <ParkingMap markers={markersFor(ordered)} center={results.data?.center ?? null} onSelect={setSelectedId} />
+          <ParkingMap
+            markers={markersFor(ordered)}
+            center={results.data?.center ?? (destination ? { lat: destination.lat, lng: destination.lng } : null)}
+            destination={destination}
+            selectedId={selectedId}
+            onSelect={setSelectedId}
+          />
           {selected ? (
             <View style={styles.preview}>
               <ListingCard space={selected} selected saved={savedIds.has(selected.id)} onPress={() => router.push({ pathname: "/(app)/listing/[id]", params: { id: selected.id } } as unknown as Href)} onToggleSaved={() => save.mutate(selected.id)} />
@@ -133,13 +145,14 @@ function FilterSheet({
   return (
     <Sheet visible={visible} title="Filters" onClose={onClose}>
       <Field label="Maximum price per hour (₹)" value={maxPrice} onChangeText={setMaxPrice} keyboardType="number-pad" />
-      <Text style={styles.filterLabel}>Sort</Text>
+      <SectionHeader title="Sort" />
       <View style={styles.wrap}>
         <Chip label="Closest" selected={!draft.sort || draft.sort === "closest"} onPress={() => onApply({ sort: "closest" })} />
         <Chip label="Price: low to high" selected={draft.sort === "cheapest"} onPress={() => onApply({ sort: "cheapest" })} />
         <Chip label="Price: high to low" selected={draft.sort === "highest-price"} onPress={() => onApply({ sort: "highest-price" })} />
         <Chip label="Rating" selected={draft.sort === "rating"} onPress={() => onApply({ sort: "rating" })} />
       </View>
+      <SectionHeader title="Preferences" />
       <View style={styles.wrap}>
         <Chip label="Covered" selected={draft.covered} onPress={() => onApply({ covered: !draft.covered })} />
         <Chip label="EV charging" selected={draft.ev} onPress={() => onApply({ ev: !draft.ev })} />
@@ -172,11 +185,10 @@ function FilterSheet({
 }
 
 const styles = StyleSheet.create({
-  toolbar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: 20, paddingBottom: 8 },
-  pad: { paddingHorizontal: 20 },
-  list: { paddingHorizontal: 20, paddingBottom: 32, gap: 12 },
-  mapWrap: { flex: 1 },
-  preview: { position: "absolute", left: 16, right: 16, bottom: 16 },
-  filterLabel: { fontWeight: "700" },
-  wrap: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
+  toolbar: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", paddingHorizontal: layout.screen, paddingBottom: layout.tight },
+  pad: { paddingHorizontal: layout.screen },
+  list: { paddingHorizontal: layout.screen, paddingBottom: 32, gap: layout.gap },
+  mapWrap: { flex: 1, minHeight: 320 },
+  preview: { position: "absolute", left: layout.gap, right: layout.gap, bottom: layout.gap },
+  wrap: { flexDirection: "row", flexWrap: "wrap", gap: layout.tight },
 });

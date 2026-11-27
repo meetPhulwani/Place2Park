@@ -2,6 +2,7 @@ import * as React from "react";
 import Link from "@/components/link";
 import { AccountManagement } from "@/components/account-management";
 import { BankDetailsCard } from "@/components/bank-details-card";
+import { ConsentPreferences } from "@/components/consent-preferences";
 import { Button } from "@/components/ui/button";
 import { Input, Label } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
@@ -94,7 +95,7 @@ export default function AccountSettingsPage() {
     { id: "account", label: "Account" },
     { id: "security", label: "Security" },
     { id: "notifications", label: "Notifications" },
-    { id: "privacy", label: "Privacy" },
+    { id: "privacy", label: "Privacy & Legal" },
     { id: "payments", label: "Payments" },
   ];
 
@@ -314,7 +315,7 @@ export default function AccountSettingsPage() {
 
         {section === "privacy" ? (
           <section className="space-y-4 rounded-2xl border border-line bg-white p-5 shadow-card">
-            <h1 className="font-display text-xl font-semibold text-ink">Privacy</h1>
+            <h1 className="font-display text-xl font-semibold text-ink">Privacy & Legal</h1>
             {host ? (
               <div className="flex items-center justify-between gap-4">
                 <span className="text-sm text-ink">Show my name on listings</span>
@@ -333,6 +334,7 @@ export default function AccountSettingsPage() {
             <p className="text-sm">
               <Link href="/terms-and-conditions" className="font-medium text-brand-600">Terms and conditions</Link>
             </p>
+            <ConsentPreferences />
           </section>
         ) : null}
 

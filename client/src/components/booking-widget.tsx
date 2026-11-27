@@ -2,6 +2,7 @@ import * as React from "react";
 import { useNavigate } from "react-router-dom";
 import { ShieldCheck, KeyRound } from "lucide-react";
 import { trackBookingStart } from "@/lib/ga";
+import Link from "@/components/link";
 import { api, errorMessage } from "@/services/api";
 import { Button } from "./ui/button";
 import { Label, Select, Input, FieldError } from "./ui/input";
@@ -52,6 +53,7 @@ export function BookingWidget({
   const [vehicleType, setVehicleType] = React.useState(vehicleTypes[0] ?? "CAR");
   const [plate, setPlate] = React.useState("");
   const [error, setError] = React.useState<string | null>(null);
+  const [consentRequired, setConsentRequired] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
 
   // Display-only estimate; the server recomputes authoritative amounts.
@@ -110,6 +112,7 @@ export function BookingWidget({
       return;
     }
     setError(null);
+    setConsentRequired(false);
     setBusy(true);
     try {
       const { data } = await api.post("/bookings", {
@@ -123,7 +126,9 @@ export function BookingWidget({
       trackBookingStart({ durationMins: duration, vehicle: vehicleType, totalPaise: totalAmount });
       navigate(`/bookings/${bookingId}?new=1`);
     } catch (e) {
-      setError(errorMessage(e));
+      const message = errorMessage(e);
+      setError(message);
+      setConsentRequired(/review and accept both/i.test(message));
     } finally {
       setBusy(false);
     }
@@ -225,6 +230,7 @@ export function BookingWidget({
       </div>
 
       <FieldError error={error ?? undefined} />
+      {consentRequired ? <p className="text-sm"><Link href="/settings#consent" className="font-medium text-brand-700">Review consent preferences</Link></p> : null}
 
       <Button
         size="lg"

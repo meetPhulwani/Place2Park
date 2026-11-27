@@ -276,47 +276,64 @@ describe("payment verify and webhook confirmation paths", () => {
     assert.equal(await Notification.countDocuments({ "data.bookingId": String(booking._id) }), 2);
   });
 
-  it("does not confirm a captured webhook whose amount does not match the stored payment", async () => {
+  it("refunds a captured webhook whose amount does not match the stored payment", async () => {
     const { booking, orderId } = await seedPending();
     const raw = JSON.stringify({
       event: "payment.captured",
       payload: { payment: { entity: { id: "pay_low", order_id: orderId, amount: 100, currency: "INR" } } },
     });
     const res = jsonRes();
+    const calls: number[] = [];
     await webhook(
       {
         headers: { "x-razorpay-signature": webhookSignature(raw, WEBHOOK_SECRET) },
         rawBody: raw,
       } as unknown as Request,
-      res
+      res,
+      {
+        refundPayment: async (_id, amount) => {
+          calls.push(amount);
+          return { refundId: "rfnd_low", processed: true };
+        },
+      }
     );
     assert.equal(res.statusCode, 200);
-    assert.equal((await Booking.findById(booking._id))?.status, "PENDING");
-    assert.equal((await Payment.findOne({ bookingId: booking._id }))?.status, "CREATED");
+    assert.deepEqual(calls, [100]);
+    assert.notEqual((await Booking.findById(booking._id))?.status, "CONFIRMED");
+    const payment = await Payment.findOne({ bookingId: booking._id });
+    assert.equal(payment?.status, "REFUNDED");
+    assert.equal(payment?.refundAmount, 100);
+    assert.equal(payment?.reconciliationReason, "AMOUNT_MISMATCH");
   });
 
-  it("does not confirm a checkout verification whose captured amount does not match", async () => {
+  it("refunds a checkout verification whose captured amount does not match", async () => {
     const { booking, orderId } = await seedPending();
     const paymentId = "pay_mismatch";
     const signature = checkoutSignature(orderId, paymentId, CHECKOUT_SECRET);
-    await assert.rejects(
-      () =>
-        verify(
-          {
-            userId: String(ownerId),
-            body: {
-              bookingId: String(booking._id),
-              razorpayOrderId: orderId,
-              razorpayPaymentId: paymentId,
-              razorpaySignature: signature,
-            },
-          } as AuthedRequest,
-          jsonRes(),
-          { fetchPayment: async () => ({ amount: 100, currency: "INR" }) }
-        ),
-      (err: unknown) => err instanceof ApiError && err.status === 400
+    const res = jsonRes();
+    await verify(
+      {
+        userId: String(ownerId),
+        body: {
+          bookingId: String(booking._id),
+          razorpayOrderId: orderId,
+          razorpayPaymentId: paymentId,
+          razorpaySignature: signature,
+        },
+      } as AuthedRequest,
+      res,
+      {
+        fetchPayment: async () => ({ amount: 100, currency: "INR" }),
+        refundPayment: async (_id, amount) => {
+          assert.equal(amount, 100);
+          return { refundId: "rfnd_verify_mismatch", processed: true };
+        },
+      }
     );
-    assert.equal((await Booking.findById(booking._id))?.status, "PENDING");
-    assert.equal((await Payment.findOne({ bookingId: booking._id }))?.status, "CREATED");
+    assert.equal(res.statusCode, 200);
+    assert.equal((res.body as { data?: { refunded?: boolean; alreadyPaid?: boolean } }).data?.refunded, true);
+    assert.equal((res.body as { data?: { alreadyPaid?: boolean } }).data?.alreadyPaid, false);
+    assert.notEqual((await Booking.findById(booking._id))?.status, "CONFIRMED");
+    assert.equal((await Payment.findOne({ bookingId: booking._id }))?.status, "REFUNDED");
   });
 });

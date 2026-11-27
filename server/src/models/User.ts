@@ -20,6 +20,16 @@ const userSchema = new Schema(
     notifyEmail: { type: Boolean, default: true },
     notifyReminders: { type: Boolean, default: true },
     notifications: { type: Schema.Types.Mixed },
+    pushTokens: {
+      type: [
+        {
+          token: { type: String, required: true, maxlength: 200 },
+          platform: { type: String, enum: ["android", "ios"], required: true },
+          updatedAt: { type: Date, default: Date.now },
+        },
+      ],
+      default: [],
+    },
     privacy: {
       showPublicHostName: { type: Boolean, default: true },
       marketingEmail: { type: Boolean, default: false },
@@ -55,6 +65,7 @@ const userSchema = new Schema(
         delete ret.resetTokenExpires;
         // Bank details stay on authorized payout endpoints only.
         delete ret.payoutProfile;
+        delete ret.pushTokens;
         return ret;
       },
     },

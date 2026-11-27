@@ -26,6 +26,8 @@ export const signupSchema = z.object({
   password: signupPassword,
   role: z.enum(["DRIVER", "HOST", "BOTH"]).default("DRIVER"),
   phone: indianMobile,
+  acceptTerms: z.literal(true, { message: "Accept the Terms & Conditions." }),
+  acceptPrivacy: z.literal(true, { message: "Acknowledge the Privacy Policy." }),
 }).strict();
 
 export const emailOtpResendSchema = z.object({
@@ -58,9 +60,12 @@ export const googleLoginSchema = z.object({
 export const googleRegistrationSchema = z.object({
   registrationToken: z.string().trim().min(20).max(200),
   role: z.enum(["DRIVER", "HOST", "BOTH"]),
+  acceptTerms: z.literal(true, { message: "Accept the Terms & Conditions." }),
+  acceptPrivacy: z.literal(true, { message: "Acknowledge the Privacy Policy." }),
 }).strict();
 
 export const emptyBodySchema = z.object({}).strict();
+export const consentTypeSchema = z.object({ type: z.enum(["TERMS", "PRIVACY"]) }).strict();
 
 export const accountNameSchema = z.object({ name: z.string().trim().min(2).max(80) }).strict();
 export const accountEmailRequestSchema = z.object({ email: z.string().trim().toLowerCase().email().max(254) }).strict();
@@ -94,6 +99,10 @@ const notificationChannelSchema = z
   })
   .strict();
 export const notificationPrefsSchema = z.object({ email: notificationChannelSchema, inApp: notificationChannelSchema }).strict();
+export const pushTokenSchema = z.object({
+  token: z.string().trim().regex(/^(ExponentPushToken|ExpoPushToken)\[[A-Za-z0-9_-]+\]$/, "Invalid push token."),
+  platform: z.enum(["android", "ios"]),
+}).strict();
 export const privacyPrefsSchema = z.object({ showPublicHostName: z.boolean(), marketingEmail: z.boolean() }).strict();
 
 export const deleteAccountSchema = z
@@ -108,6 +117,8 @@ export const objectIdSchema = z.string().regex(/^[a-fA-F0-9]{24}$/, "Invalid id.
 
 export const createPaymentOrderSchema = z.object({
   bookingId: objectIdSchema,
+  /** When true, cancel/replace a CREATED unpaid Razorpay order (e.g. expired QR). Website omits this. */
+  renewOrder: z.boolean().optional(),
 }).strict();
 
 export const verifyPaymentSchema = z.object({

@@ -5,9 +5,10 @@
  */
 import bcrypt from "bcryptjs";
 import {
-  BlockedSlot, Booking, Favorite, HostPayout, Notification, ParkingSpace, Payment, Report, Review, User, Vehicle,
+  BlockedSlot, Booking, ConsentEvent, Favorite, HostPayout, Notification, ParkingSpace, Payment, Report, Review, User, Vehicle,
 } from "./models/index.js";
 import { PLATFORM_FEE_PCT, SERVICE_FEE_PCT } from "./utils/constants.js";
+import { recordRegistrationConsent } from "./services/consent.js";
 
 const PASSWORD = "password123";
 const demoDomain = process.env.NODE_ENV !== "production" && process.env.E2E_TEST_HOOKS === "1" ? "place2park.test" : "parkly.dev";
@@ -60,7 +61,7 @@ export async function seed() {
   await Promise.all([
     Notification.deleteMany({}), Report.deleteMany({}), Review.deleteMany({}), Payment.deleteMany({}),
     Booking.deleteMany({}), Favorite.deleteMany({}), BlockedSlot.deleteMany({}), ParkingSpace.deleteMany({}),
-    HostPayout.deleteMany({}), Vehicle.deleteMany({}), User.deleteMany({}),
+    HostPayout.deleteMany({}), Vehicle.deleteMany({}), ConsentEvent.deleteMany({}), User.deleteMany({}),
   ]);
   await ParkingSpace.syncIndexes();
 
@@ -76,6 +77,7 @@ export async function seed() {
   ]);
 
   await Vehicle.create({ userId: driver._id, type: "CAR", make: "Hyundai", model: "i20", plate: "MH02AB1234" });
+  await Promise.all([_admin, driver, host1, host2, host3, extra1, extra2].map((person) => recordRegistrationConsent(String(person._id), "registration")));
 
   const img = (n: number, alt: string) => [
     { url: `/demo/p${n}.svg`, alt, sortOrder: 0 },
