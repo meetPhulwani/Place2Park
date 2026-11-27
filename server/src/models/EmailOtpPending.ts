@@ -8,7 +8,7 @@ const emailOtpPendingSchema = new Schema(
     email: { type: String, required: true, lowercase: true, trim: true },
     name: { type: String, required: true, maxlength: 80 },
     passwordHash: { type: String, select: false },
-    role: { type: String, enum: ["DRIVER", "HOST", "BOTH"], default: "DRIVER" },
+    role: { type: String, enum: ["SEEKER", "PROVIDER", "DRIVER", "HOST"], default: "SEEKER" },
     phone: { type: String, default: "" },
     googleSub: { type: String, default: "" },
     image: { type: String, default: "" },

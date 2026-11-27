@@ -22,7 +22,7 @@ describe("request validation messages", () => {
       email: "asha@place2park.test",
       password: "Secret123!",
       phone: "9876543210",
-      role: "DRIVER" as const,
+      role: "SEEKER" as const,
     };
     assert.equal(signupSchema.safeParse({ ...base, acceptTerms: true, acceptPrivacy: true }).success, true);
     assert.equal(signupSchema.safeParse({ ...base, acceptTerms: true }).success, false);

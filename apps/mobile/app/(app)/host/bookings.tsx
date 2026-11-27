@@ -14,8 +14,8 @@ export default function HostBookingsScreen() {
   const bookings = useQuery({ queryKey: ["host", "bookings", status], queryFn: () => fetchHostBookings(api, status) });
   useExpireSession(bookings.error);
   return (
-    <Screen scroll>
-      <Header title="Host bookings" onBack={() => router.back()} />
+    <Screen scroll tabInset>
+      <Header title="Parkings" onBack={() => router.back()} />
       <Cluster>
         {FILTERS.map((item) => <Chip key={item} label={item} selected={item === status} onPress={() => setStatus(item)} />)}
       </Cluster>

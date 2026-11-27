@@ -130,8 +130,7 @@ function channelFrom(value: unknown, fallback: NotificationChannel): Notificatio
 
 export function roleLabel(role: string) {
   const value = role.toUpperCase();
-  if (value === "BOTH") return "All-Rounder";
-  if (value === "HOST") return "Keeper";
+  if (value === "PROVIDER" || value === "HOST") return "Provider";
   if (value === "ADMIN") return "Administrator";
   return "Seeker";
 }
@@ -144,7 +143,15 @@ export function statusLabel(status: string) {
 }
 
 export function isHostRole(role: string | undefined) {
-  return role === "HOST" || role === "BOTH" || role === "ADMIN";
+  return role === "PROVIDER" || role === "HOST" || role === "ADMIN";
+}
+
+export function isProviderRole(role: string | undefined) {
+  return isHostRole(role);
+}
+
+export function isSeekerRole(role: string | undefined) {
+  return role === "SEEKER" || role === "DRIVER";
 }
 
 export function parseAccountSettings(value: unknown): AccountSettings {
@@ -160,7 +167,7 @@ export function parseAccountSettings(value: unknown): AccountSettings {
     email: text(data.email),
     phone: text(data.phone),
     image: text(data.image),
-    role: text(data.role) || "DRIVER",
+    role: text(data.role) || "SEEKER",
     status: text(data.status) || "ACTIVE",
     joinedAt: typeof joined === "string" ? joined : "",
     hasPassword: data.hasPassword === true,
@@ -277,7 +284,7 @@ export function parseProfile(value: unknown): ProfileDetails {
     email: text(user.email),
     phone: text(user.phone),
     image: mediaUrl(rawImage) || rawImage,
-    role: text(user.role) || "DRIVER",
+    role: text(user.role) || "SEEKER",
     joinedAt: typeof joined === "string" ? joined : "",
     preferredVehicleType: preferred,
     notifyEmail: bool(profile?.notifyEmail, true),

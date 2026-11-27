@@ -62,7 +62,7 @@ describe("session revocation after password reset", () => {
       name: "Reset User",
       email: "reset@parkly.test",
       passwordHash: await bcrypt.hash("old-password", 4),
-      role: "DRIVER",
+      role: "SEEKER",
     });
     const oldToken = signToken(String(user._id), user.tokenVersion ?? 0);
     const ok = await runAuth(oldToken);

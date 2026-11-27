@@ -14,8 +14,8 @@ export default function HostHomeScreen() {
   useExpireSession(overview.error);
   const data = overview.data;
   return (
-    <Screen scroll>
-      <Header title="Host" subtitle="Listings, arrivals, and earnings." onBack={() => router.back()} />
+    <Screen scroll tabInset>
+      <Header title="Dashboard" subtitle="Listings, arrivals, and earnings." />
       {overview.isPending ? <SkeletonBlock /> : null}
       {overview.isError ? <ErrorState message={overview.error instanceof ApiRequestError ? overview.error.message : "The host overview could not be loaded."} onRetry={() => void overview.refetch()} /> : null}
       {data ? (

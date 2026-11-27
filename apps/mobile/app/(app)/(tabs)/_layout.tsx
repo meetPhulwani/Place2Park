@@ -1,20 +1,30 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { Animated, Platform, Pressable, StyleSheet, View } from "react-native";
-import { Tabs } from "expo-router";
+import { Redirect, Tabs } from "expo-router";
 import CalendarCheck from "lucide-react-native/icons/calendar-check";
 import Compass from "lucide-react-native/icons/compass";
 import Heart from "lucide-react-native/icons/heart";
 import UserRound from "lucide-react-native/icons/user-round";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, layout, tabBarClearance } from "../../../src/constants/theme";
+import { PROVIDER_HOME_HREF } from "../../../src/lib/provider-navigation";
+import { isProviderRole } from "../../../src/lib/settings";
+import { useAuth } from "../../../src/services/auth-context";
 
 const ICON_SIZE = 28;
 
 export default function SeekerTabs() {
   const insets = useSafeAreaInsets();
+  const { state } = useAuth();
   const bottomPad = Math.max(insets.bottom, layout.tabBarBottomMin);
   const barHeight = tabBarClearance(insets.bottom);
   const isAndroid = Platform.OS === "android";
+  const provider = state.status === "signed-in" && isProviderRole(state.user.role);
+
+  // Providers use host routes + ProviderPillBar (iOS) or drawer (Android). Keep profile reachable.
+  if (provider && Platform.OS === "ios") {
+    // Allow profile tab route; other seeker tabs redirect home for providers.
+  }
 
   return (
     <Tabs
@@ -23,26 +33,28 @@ export default function SeekerTabs() {
         tabBarActiveTintColor: colors.blue,
         tabBarInactiveTintColor: colors.charcoal,
         sceneStyle: { backgroundColor: colors.white },
-        tabBarStyle: isAndroid
-          ? { display: "none", height: 0 }
-          : {
-              position: "absolute",
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: barHeight,
-              backgroundColor: "transparent",
-              borderTopWidth: 0,
-              elevation: 0,
-              shadowOpacity: 0,
-            },
+        tabBarStyle:
+          isAndroid || provider
+            ? { display: "none", height: 0 }
+            : {
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: barHeight,
+                backgroundColor: "transparent",
+                borderTopWidth: 0,
+                elevation: 0,
+                shadowOpacity: 0,
+              },
       }}
-      tabBar={isAndroid ? () => null : (props) => <PillTabBar {...props} bottomPad={bottomPad} barHeight={barHeight} />}
+      tabBar={isAndroid || provider ? () => null : (props) => <PillTabBar {...props} bottomPad={bottomPad} barHeight={barHeight} />}
     >
       <Tabs.Screen
         name="index"
         options={{
           title: "Explore",
+          href: provider ? null : undefined,
           tabBarIcon: ({ color }) => <Compass color={color} size={ICON_SIZE} strokeWidth={2} />,
         }}
       />
@@ -50,6 +62,7 @@ export default function SeekerTabs() {
         name="saved"
         options={{
           title: "Saved",
+          href: provider ? null : undefined,
           tabBarIcon: ({ color }) => <Heart color={color} size={ICON_SIZE} strokeWidth={2} />,
         }}
       />
@@ -57,6 +70,7 @@ export default function SeekerTabs() {
         name="bookings"
         options={{
           title: "Bookings",
+          href: provider ? null : undefined,
           tabBarIcon: ({ color }) => <CalendarCheck color={color} size={ICON_SIZE} strokeWidth={2} />,
         }}
       />
@@ -69,6 +83,14 @@ export default function SeekerTabs() {
       />
     </Tabs>
   );
+}
+
+export function ProviderTabsGuard({ children }: { children: ReactNode }) {
+  const { state } = useAuth();
+  if (state.status === "signed-in" && isProviderRole(state.user.role)) {
+    return <Redirect href={PROVIDER_HOME_HREF} />;
+  }
+  return <>{children}</>;
 }
 
 type TabEvent = { type: "tabPress"; target: string; canPreventDefault: true } | { type: "tabLongPress"; target: string };
@@ -145,9 +167,7 @@ function PillTab({
       onLongPress={onLongPress}
       style={styles.item}
     >
-      <Animated.View style={[styles.itemInner, { transform: [{ scale }] }]}>
-        {icon}
-      </Animated.View>
+      <Animated.View style={[styles.itemInner, { transform: [{ scale }] }]}>{icon}</Animated.View>
     </Pressable>
   );
 }

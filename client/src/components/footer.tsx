@@ -2,11 +2,11 @@ import Link from "@/components/link";
 import { useAuth } from "@/context/auth";
 import { Logo } from "./brand";
 
-/** Host links stay on the public site and for providers and all-rounders. Seekers do not see them. */
+/** Provider links stay on the public site for providers. Seekers do not see them. */
 export function showHostColumn(role?: string | null) {
   if (!role) return true;
   const value = role.toUpperCase();
-  return value === "HOST" || value === "BOTH";
+  return value === "PROVIDER" || value === "HOST" || value === "ADMIN";
 }
 
 const columns = [

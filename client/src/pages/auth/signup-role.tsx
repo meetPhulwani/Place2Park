@@ -1,15 +1,14 @@
 import * as React from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeftRight, Building2, Car } from "lucide-react";
+import { Building2, Car } from "lucide-react";
 import Link from "@/components/link";
 import { AuthLegalLinks } from "@/components/auth-legal-links";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export const signupRoles = [
-  { value: "DRIVER", label: "Find parking", desc: "I need places to park", icon: Car },
-  { value: "HOST", label: "List parking", desc: "I have space to rent out", icon: Building2 },
-  { value: "BOTH", label: "Both", desc: "Park and earn", icon: ArrowLeftRight },
+  { value: "SEEKER", label: "Find parking", desc: "I need places to park", icon: Car },
+  { value: "PROVIDER", label: "List parking", desc: "I have space to rent out", icon: Building2 },
 ] as const;
 
 export type SignupRole = (typeof signupRoles)[number]["value"];
@@ -40,17 +39,14 @@ export default function SignupRolePage() {
               aria-checked={selected}
               onClick={() => setRole(option.value)}
               className={cn(
-                "flex w-full items-center gap-3 rounded-xl border bg-white px-3.5 py-3 text-left transition-all",
-                selected ? "border-brand-500 ring-2 ring-volt" : "border-line hover:border-brand-300"
+                "flex w-full items-start gap-3 rounded-2xl border px-4 py-3.5 text-left transition",
+                selected ? "border-brand-500 bg-brand-50" : "border-slate-200 bg-white hover:border-slate-300"
               )}
             >
-              <option.icon
-                className={cn("size-5 shrink-0", selected ? "text-brand-500" : "text-slate-400")}
-                aria-hidden
-              />
+              <option.icon className={cn("mt-0.5 size-5 shrink-0", selected ? "text-brand-600" : "text-slate-400")} />
               <span>
-                <span className="block text-sm font-semibold text-slate-800">{option.label}</span>
-                <span className="block text-xs text-slate-500">{option.desc}</span>
+                <span className="block text-sm font-semibold text-slate-900">{option.label}</span>
+                <span className="mt-0.5 block text-xs text-slate-500">{option.desc}</span>
               </span>
             </button>
           );
@@ -63,7 +59,7 @@ export default function SignupRolePage() {
         size="lg"
         className="mt-6 w-full"
         disabled={!role}
-        onClick={() => role && navigate("/signup/account", { state: { role } })}
+        onClick={() => role && navigate(`/signup/account?role=${role}`)}
       >
         Continue
       </Button>

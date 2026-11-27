@@ -239,7 +239,7 @@ function UserActions({
           Reactivate
         </Button>
       )}
-      {["HOST", "BOTH"].includes(role) && (
+      {["PROVIDER", "HOST"].includes(role) && (
         <Button
           variant="ghost"
           size="sm"

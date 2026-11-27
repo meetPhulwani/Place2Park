@@ -17,7 +17,7 @@ export default function BecomeAHostPage() {
   React.useEffect(() => {
     if (loading) return;
     if (!user) navigate("/login?next=/become-a-host", { replace: true });
-    else if (["HOST", "BOTH", "ADMIN"].includes(user.role)) navigate("/host", { replace: true });
+    else if (["PROVIDER", "HOST", "ADMIN"].includes(user.role)) navigate("/host", { replace: true });
   }, [user, loading, navigate]);
 
   return (

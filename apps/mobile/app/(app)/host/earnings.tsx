@@ -21,7 +21,7 @@ export default function HostEarningsScreen() {
   });
   const data = earnings.data;
   return (
-    <Screen scroll>
+    <Screen scroll tabInset>
       <Header title="Earnings" subtitle="Gross parking fees, the 10% host commission, and net earnings are calculated on the server." onBack={() => router.back()} />
       {earnings.isPending ? <SkeletonBlock /> : null}
       {earnings.isError ? <ErrorState message={earnings.error instanceof ApiRequestError ? earnings.error.message : "Earnings could not be loaded."} onRetry={() => void earnings.refetch()} /> : null}

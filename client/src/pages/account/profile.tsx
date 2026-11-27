@@ -30,8 +30,7 @@ interface ProfileData {
 
 function roleLabel(role: string) {
   const value = role?.toUpperCase();
-  if (value === "BOTH") return "All-Rounder";
-  if (value === "HOST") return "Keeper";
+  if (value === "PROVIDER" || value === "HOST") return "Provider";
   if (value === "ADMIN") return "Administrator";
   return "Seeker";
 }

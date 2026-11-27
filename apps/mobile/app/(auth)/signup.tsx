@@ -17,9 +17,8 @@ import type { SignupInput } from "../../src/types/auth";
 
 const submitLock = createSubmitLock();
 const ROLES: { id: SignupInput["role"]; label: string }[] = [
-  { id: "DRIVER", label: "Seeker" },
-  { id: "HOST", label: "Keeper" },
-  { id: "BOTH", label: "Both" },
+  { id: "SEEKER", label: "Seeker" },
+  { id: "PROVIDER", label: "Provider" },
 ];
 
 export default function SignupScreen() {
@@ -29,7 +28,7 @@ export default function SignupScreen() {
   const [phone, setPhone] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
-  const [role, setRole] = useState<SignupInput["role"]>("DRIVER");
+  const [role, setRole] = useState<SignupInput["role"]>("SEEKER");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const [errors, setErrors] = useState<

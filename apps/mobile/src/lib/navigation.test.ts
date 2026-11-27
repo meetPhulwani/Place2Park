@@ -5,7 +5,7 @@ import { canOpenProtectedApp, destinationFor } from "./navigation";
 import { signedIn, signedOut, withChallenge, withGoogleRegistration } from "../services/session";
 import type { AuthUser } from "../types/auth";
 
-const user: AuthUser = { id: "abc", name: "Asha", email: "asha@place2park.test", role: "DRIVER", status: "ACTIVE" };
+const user: AuthUser = { id: "abc", name: "Asha", email: "asha@place2park.test", role: "SEEKER", status: "ACTIVE" };
 
 describe("auth navigation", () => {
   it("keeps signed-out people on login and signed-in people in the app", () => {
@@ -46,7 +46,8 @@ describe("auth navigation", () => {
     assert.match(source, /dock: \{\n    position: "absolute"/);
     assert.doesNotMatch(source, /dock: \{\n    flex:/);
     assert.match(source, /Platform\.OS === "android"/);
-    assert.match(source, /tabBar=\{isAndroid \? \(\) => null/);
+    assert.match(source, /tabBar=\{isAndroid \|\| provider \? \(\) => null/);
+    assert.match(source, /isProviderRole/);
   });
 });
 

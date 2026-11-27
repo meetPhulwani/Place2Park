@@ -27,6 +27,7 @@ describe("SMTP env wiring", () => {
     assert.equal(typeof env.SMTP_USER, "string");
     assert.equal(typeof env.SMTP_PASS, "string");
     assert.equal(typeof env.EMAIL_FROM, "string");
+    assert.equal(typeof env.RESEND_FROM_EMAIL, "string");
     assert.equal(typeof env.ADMIN_NOTIFICATION_EMAIL, "string");
     assert.equal(typeof env.SMTP_TEST_RECIPIENT, "string");
     assert.equal(typeof env.RESEND_API_KEY, "string");
@@ -83,11 +84,19 @@ describe("password-reset email delivery", () => {
   };
 
   it("sends the reset link through SMTP and does not log the raw token", async () => {
-    const sent: { to?: string; subject?: string; text?: string }[] = [];
+    const sent: { to?: string; subject?: string; text?: string; template?: { variables?: Record<string, string | number> } }[] = [];
     const logs: string[] = [];
     const result = await deliverPasswordResetLink(input, {
       smtpReady: true,
       isProd: false,
+      cfg: {
+        SMTP_HOST: "smtp.example.com",
+        SMTP_PORT: 587,
+        SMTP_USER: "u",
+        SMTP_PASS: "p",
+        EMAIL_FROM: "Place2Park <hello@place2park.app>",
+        RESEND_API_KEY: "",
+      },
       send: async (msg) => {
         sent.push(msg);
       },
@@ -101,6 +110,38 @@ describe("password-reset email delivery", () => {
       logs.some((line) => line.includes(token) || line.includes("reset-password?token=")),
       false
     );
+  });
+
+  it("sends password reset through the Resend template without logging the token", async () => {
+    const sent: { template?: { id?: string; variables?: Record<string, string | number> } }[] = [];
+    const logs: string[] = [];
+    const result = await deliverPasswordResetLink(
+      { email: "driver@place2park.app", token, clientUrl: input.clientUrl, userName: "Aarav" },
+      {
+        smtpReady: true,
+        isProd: true,
+        cfg: {
+          SMTP_HOST: "",
+          SMTP_PORT: 0,
+          SMTP_USER: "",
+          SMTP_PASS: "",
+          EMAIL_FROM: "Place2Park <hello@place2park.app>",
+          RESEND_API_KEY: "re_test_secret_should_never_appear",
+        },
+        send: async (msg) => {
+          sent.push(msg);
+        },
+        log: (msg) => logs.push(msg),
+      }
+    );
+    assert.equal(result, "sent");
+    assert.equal(sent[0]?.template?.id, "password-reset");
+    assert.equal(
+      sent[0]?.template?.variables?.RESET_URL,
+      "http://localhost:5173/reset-password?token=reset-token-fixture"
+    );
+    assert.equal(sent[0]?.template?.variables?.USER_NAME, "Aarav");
+    assert.equal(logs.some((line) => line.includes(token)), false);
   });
 
   it("logs the reset link only in development when SMTP is not configured", async () => {
@@ -388,6 +429,53 @@ describe("Resend HTTPS delivery", () => {
     assert.equal(body.text, "Your parking is confirmed.");
     assert.match(String((calls[0]?.init.headers as { Authorization?: string }).Authorization), /Bearer re_/);
     assert.equal(logs.some((line) => line.includes("re_test_secret_should_never_appear")), false);
+  });
+
+  it("sends a Resend template payload without html/text and prefers RESEND_FROM_EMAIL", async () => {
+    const calls: { url: string; init: RequestInit }[] = [];
+    await sendMail(
+      {
+        to: "driver@place2park.app",
+        template: {
+          id: "welcome-email",
+          variables: { USER_NAME: "Aarav" },
+        },
+      },
+      {
+        cfg: { ...resendOnly, RESEND_FROM_EMAIL: "Place2Park <mailer@place2park.app>" },
+        isProd: true,
+        requestId: "tmpl-1",
+        fetch: async (url, init) => {
+          calls.push({ url, init });
+          return jsonResponse(200, { id: "msg_tmpl" });
+        },
+      }
+    );
+    const body = JSON.parse(String(calls[0]?.init.body));
+    assert.equal(body.from, "Place2Park <mailer@place2park.app>");
+    assert.deepEqual(body.template, { id: "welcome-email", variables: { USER_NAME: "Aarav" } });
+    assert.equal(body.text, undefined);
+    assert.equal(body.html, undefined);
+    assert.equal(new Headers(calls[0]?.init.headers).get("Idempotency-Key"), "tmpl-1");
+  });
+
+  it("rejects combining a Resend template with html or text", async () => {
+    await assert.rejects(
+      () =>
+        sendMail(
+          {
+            to: "driver@place2park.app",
+            text: "fallback",
+            template: { id: "welcome-email", variables: { USER_NAME: "Aarav" } },
+          },
+          {
+            cfg: resendOnly,
+            isProd: true,
+            fetch: async () => jsonResponse(200, { id: "should-not-send" }),
+          }
+        ),
+      /cannot include html or text/i
+    );
   });
 
   it("maps provider errors without logging the API key or message body", async () => {

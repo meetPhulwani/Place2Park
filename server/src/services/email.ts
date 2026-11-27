@@ -13,20 +13,41 @@ export type SmtpAuthConfig = {
   SMTP_USER: string;
   SMTP_PASS: string;
   EMAIL_FROM?: string;
+  /** Preferred Resend sender when set; falls back to EMAIL_FROM / SMTP_USER. */
+  RESEND_FROM_EMAIL?: string;
   ADMIN_NOTIFICATION_EMAIL?: string;
   SMTP_TEST_RECIPIENT?: string;
   RESEND_API_KEY?: string;
+  RESEND_TEMPLATE_EMAIL_VERIFICATION?: string;
+  RESEND_TEMPLATE_WELCOME?: string;
+  RESEND_TEMPLATE_PASSWORD_RESET?: string;
+  RESEND_TEMPLATE_BOOKING_CONFIRMATION_DRIVER?: string;
+  RESEND_TEMPLATE_NEW_BOOKING_REQUEST_HOST?: string;
 };
 
 export const RESEND_EMAILS_URL = "https://api.resend.com/emails";
 export const RESEND_TIMEOUT_MS = timeouts.resendMs;
 
+export type ResendTemplatePayload = {
+  id: string;
+  variables: Record<string, string | number>;
+};
+
 export type MailMessage = {
   to: string;
-  subject: string;
-  text: string;
+  /** Optional when sending a published Resend template (template may supply subject). */
+  subject?: string;
+  /** Plain-text body for SMTP / non-template sends. Must not be combined with `template`. */
+  text?: string;
   html?: string;
+  /** Resend published template. Mutually exclusive with html/text. */
+  template?: ResendTemplatePayload;
 };
+
+/** Prefer RESEND_FROM_EMAIL, then EMAIL_FROM, then SMTP_USER. */
+export function resolveOutboundFrom(cfg: SmtpAuthConfig): string {
+  return unwrapEnvValue(cfg.RESEND_FROM_EMAIL || cfg.EMAIL_FROM || cfg.SMTP_USER || "");
+}
 
 export type EmailDeliveryReport = {
   sendEnabled: boolean;
@@ -96,17 +117,19 @@ export function evaluateEmailDeliveryConfig(cfg: SmtpAuthConfig, production: boo
     return { sendEnabled: false, adminNotifyEnabled: false, adminRecipient: "", warnings };
   }
 
-  const from = extractEmailAddress(cfg.EMAIL_FROM || cfg.SMTP_USER || "");
+  const from = extractEmailAddress(resolveOutboundFrom(cfg));
   let sendEnabled = true;
   if (isResendSandboxSender(from)) {
     warnings.push(
-      "[email] EMAIL_FROM is the Resend sandbox domain. Verification codes can only be delivered to the Resend account address until EMAIL_FROM uses a verified domain."
+      "[email] EMAIL_FROM / RESEND_FROM_EMAIL is the Resend sandbox domain. Verification codes can only be delivered to the Resend account address until a verified domain sender is configured."
     );
   }
   if (!from || (production && isPlaceholderEmail(from))) {
     sendEnabled = !production;
     if (production) {
-      warnings.push("[email] EMAIL_FROM (or SMTP_USER) is missing or a placeholder domain; outbound email is disabled.");
+      warnings.push(
+        "[email] RESEND_FROM_EMAIL / EMAIL_FROM (or SMTP_USER) is missing or a placeholder domain; outbound email is disabled."
+      );
     }
   }
 
@@ -174,7 +197,7 @@ export type EmailFailureEvent = {
 };
 
 export function emailConfigPresence(cfg: SmtpAuthConfig = env): EmailFailureEvent["config"] {
-  const from = cfg.EMAIL_FROM || cfg.SMTP_USER || "";
+  const from = resolveOutboundFrom(cfg);
   return {
     resendKey: isResendConfigured(cfg),
     emailFrom: Boolean(extractEmailAddress(from)),
@@ -287,6 +310,37 @@ export type MailDelivery = {
   providerStatus: number | null;
 };
 
+function buildResendRequestBody(payload: MailMessage & { from: string }) {
+  const to = [extractEmailAddress(payload.to)];
+  const base: Record<string, unknown> = { from: payload.from, to };
+  if (payload.template) {
+    if (payload.html || payload.text) {
+      throw Object.assign(new Error("Resend template payloads cannot include html or text"), {
+        provider: "resend",
+        category: "validation_error",
+        status: 422,
+      });
+    }
+    base.template = {
+      id: payload.template.id,
+      variables: payload.template.variables,
+    };
+    if (payload.subject) base.subject = payload.subject;
+    return base;
+  }
+  if (!payload.subject || !payload.text) {
+    throw Object.assign(new Error("Resend non-template sends require subject and text"), {
+      provider: "resend",
+      category: "validation_error",
+      status: 422,
+    });
+  }
+  base.subject = payload.subject;
+  base.text = payload.text;
+  if (payload.html) base.html = payload.html;
+  return base;
+}
+
 async function deliverViaResend(
   payload: MailMessage & { from: string },
   apiKey: string,
@@ -295,6 +349,7 @@ async function deliverViaResend(
   const fetchFn = deps.fetch ?? fetch;
   const timeoutMs = deps.timeoutMs ?? RESEND_TIMEOUT_MS;
   const idempotencyKey = deps.idempotencyKey || randomUUID();
+  const requestBody = buildResendRequestBody(payload);
   const res = await retryOperation(
     async () => {
       try {
@@ -306,13 +361,7 @@ async function deliverViaResend(
               "Content-Type": "application/json",
               "Idempotency-Key": idempotencyKey,
             },
-            body: JSON.stringify({
-              from: payload.from,
-              to: [extractEmailAddress(payload.to)],
-              subject: payload.subject,
-              text: payload.text,
-              ...(payload.html ? { html: payload.html } : {}),
-            }),
+            body: JSON.stringify(requestBody),
             signal: AbortSignal.timeout(timeoutMs),
           }),
           timeoutMs,
@@ -345,23 +394,29 @@ async function deliverViaResend(
     }
   );
 
+  let responseBody: { id?: string; name?: string; message?: string } = {};
+  try {
+    responseBody = (await res.json()) as { id?: string; name?: string; message?: string };
+  } catch {
+    responseBody = {};
+  }
+
   if (!res.ok) {
-    let errorName = "";
-    let errorMessage = "";
-    try {
-      const body = (await res.json()) as { name?: string; message?: string };
-      errorName = String(body?.name ?? "").slice(0, 80);
-      errorMessage = String(body?.message ?? "");
-    } catch {
-      errorName = "";
-      errorMessage = "";
-    }
+    const errorName = String(responseBody?.name ?? "").slice(0, 80);
+    const errorMessage = String(responseBody?.message ?? "");
     const category = resendFailureCategory(res.status, errorName, errorMessage);
     throw Object.assign(new Error(`Resend ${res.status}${errorName ? ` ${errorName}` : ""}`), {
       provider: "resend",
       status: res.status,
       name: errorName,
       category,
+    });
+  }
+  if (!String(responseBody?.id ?? "").trim()) {
+    throw Object.assign(new Error("Resend accepted without a message id"), {
+      provider: "resend",
+      status: res.status,
+      category: "provider_rejected",
     });
   }
   return res.status;
@@ -421,14 +476,17 @@ async function deliverOutboundMail(
     throw new Error("Recipient is not a deliverable production address.");
   }
 
-  const from = unwrapEnvValue(cfg.EMAIL_FROM || cfg.SMTP_USER || "");
+  const from = resolveOutboundFrom(cfg);
   const payload = { from, ...message };
   if (deps.send) {
     await deps.send(payload);
     return { provider: "delegate", providerStatus: null };
   }
   if (isResendConfigured(cfg)) {
-    console.info("[email] sending via Resend", { toDomain: emailDomain(to) || "invalid" });
+    console.info("[email] sending via Resend", {
+      toDomain: emailDomain(to) || "invalid",
+      template: Boolean(payload.template),
+    });
     const providerStatus = await deliverViaResend(payload, String(cfg.RESEND_API_KEY), {
       fetch: deps.fetch,
       timeoutMs: deps.timeoutMs,
@@ -437,8 +495,21 @@ async function deliverOutboundMail(
     console.info("[email] Resend accepted", { toDomain: emailDomain(to) || "invalid", providerStatus });
     return { provider: "resend", providerStatus };
   }
+  if (payload.template) {
+    throw new Error("Resend template emails require RESEND_API_KEY");
+  }
   const transporter = nodemailer.createTransport(smtpTransportOptions(cfg));
-  await withTimeout(transporter.sendMail(payload), timeouts.smtpMs, "timeout contacting the mail server");
+  await withTimeout(
+    transporter.sendMail({
+      from: payload.from,
+      to: payload.to,
+      subject: payload.subject || "",
+      text: payload.text || "",
+      ...(payload.html ? { html: payload.html } : {}),
+    }),
+    timeouts.smtpMs,
+    "timeout contacting the mail server"
+  );
   return { provider: "smtp", providerStatus: null };
 }
 
@@ -478,7 +549,7 @@ export async function sendSmtpTestMessage(
   if (isPlaceholderEmail(to)) {
     throw new Error("Recipient is not a deliverable production address.");
   }
-  const from = cfg.EMAIL_FROM || cfg.SMTP_USER || "";
+  const from = resolveOutboundFrom(cfg);
   await sendMail(
     {
       to,
@@ -519,50 +590,83 @@ export async function notifyAdmin(
   }
 }
 
-/** Emails a signup or Google verification code. The code is never written to logs. */
+/** Emails a signup or login verification code. The code is never written to logs. */
 export async function deliverVerificationCode(
-  input: { email: string; code: string },
+  input: { email: string; code: string; userName?: string; expiryTime?: string },
   deps: OutboundMailDeps = {}
 ): Promise<MailDelivery> {
   if (e2eHooksEnabled()) {
     rememberTestCode(input.email, input.code);
     return { provider: "delegate", providerStatus: null };
   }
+  const cfg = deps.cfg ?? env;
+  const userName = String(input.userName ?? "").trim() || "there";
+  const expiryTime = input.expiryTime ?? "5 minutes";
+  if (isResendConfigured(cfg)) {
+    const { sendEmailVerification } = await import("./email-templates.js");
+    return sendEmailVerification(
+      { to: input.email, userName, otp: input.code, expiryTime },
+      deps
+    );
+  }
   return sendMail(
     {
       to: input.email,
       subject: "Your Place2Park verification code",
-      text: `Your Place2Park verification code is ${input.code}. It expires in 5 minutes.\n`,
+      text: `Your Place2Park verification code is ${input.code}. It expires in ${expiryTime}.\n`,
     },
     deps
   );
 }
 
 export async function deliverPasswordResetLink(
-  input: { email: string; token: string; clientUrl: string },
+  input: { email: string; token: string; clientUrl: string; userName?: string },
   deps: {
     smtpReady?: boolean;
     isProd?: boolean;
     send?: (msg: MailMessage) => Promise<unknown>;
     log?: (msg: string) => void;
     cfg?: SmtpAuthConfig;
+    requestId?: string;
+    fetch?: EmailFetch;
+    timeoutMs?: number;
+    logFailure?: (event: EmailFailureEvent) => void;
   } = {}
 ): Promise<"sent" | "logged"> {
   const resetUrl = `${input.clientUrl.replace(/\/$/, "")}/reset-password?token=${input.token}`;
-  const emailReady = deps.smtpReady ?? isEmailConfigured(deps.cfg ?? env);
+  const cfg = deps.cfg ?? env;
+  const emailReady = deps.smtpReady ?? isEmailConfigured(cfg);
   const production = deps.isProd ?? isProd;
   const log = deps.log ?? ((msg: string) => console.info(msg));
+  const userName = String(input.userName ?? "").trim() || "there";
 
   if (emailReady) {
     try {
-      await sendMail(
-        {
-          to: input.email,
-          subject: "Reset your Place2Park password",
-          text: `Use this link to reset your password. It expires in 30 minutes.\n\n${resetUrl}\n`,
-        },
-        { send: deps.send, cfg: deps.cfg, isProd: production, log }
-      );
+      if (isResendConfigured(cfg)) {
+        const { sendPasswordResetEmail } = await import("./email-templates.js");
+        await sendPasswordResetEmail(
+          { to: input.email, userName, resetUrl, expiryTime: "30 minutes" },
+          {
+            send: deps.send,
+            cfg,
+            isProd: production,
+            log,
+            requestId: deps.requestId,
+            fetch: deps.fetch,
+            timeoutMs: deps.timeoutMs,
+            logFailure: deps.logFailure,
+          }
+        );
+      } else {
+        await sendMail(
+          {
+            to: input.email,
+            subject: "Reset your Place2Park password",
+            text: `Use this link to reset your password. It expires in 30 minutes.\n\n${resetUrl}\n`,
+          },
+          { send: deps.send, cfg, isProd: production, log }
+        );
+      }
     } catch (err) {
       console.error(`[email] password-reset failed: ${describeEmailError(err)}`);
       throw err;

@@ -13,14 +13,13 @@ import type { SignupInput } from "../../src/types/auth";
 
 const submitLock = createSubmitLock();
 const ROLES: { id: SignupInput["role"]; label: string }[] = [
-  { id: "DRIVER", label: "Seeker" },
-  { id: "HOST", label: "Keeper" },
-  { id: "BOTH", label: "Both" },
+  { id: "SEEKER", label: "Seeker" },
+  { id: "PROVIDER", label: "Provider" },
 ];
 
 export default function GoogleRoleScreen() {
   const { state, completeGoogle, cancelChallenge } = useAuth();
-  const [role, setRole] = useState<SignupInput["role"]>("DRIVER");
+  const [role, setRole] = useState<SignupInput["role"]>("SEEKER");
   const [acceptTerms, setAcceptTerms] = useState(false);
   const [acceptPrivacy, setAcceptPrivacy] = useState(false);
   const [error, setError] = useState<string | null>(null);

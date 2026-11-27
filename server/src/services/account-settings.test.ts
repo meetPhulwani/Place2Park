@@ -37,8 +37,8 @@ before(async () => {
   await mongoose.connect(memory.getUri("parkly-account-settings"));
   passwordHash = await bcrypt.hash(password, 4);
   const [owner, other] = await User.create([
-    { name: "Aarav Mehta", email: "owner-settings@parkly.test", role: "DRIVER", passwordHash, phone: "+919876543210" },
-    { name: "Other Person", email: "other-settings@parkly.test", role: "DRIVER", passwordHash, phone: "+919000000000" },
+    { name: "Aarav Mehta", email: "owner-settings@parkly.test", role: "SEEKER", passwordHash, phone: "+919876543210" },
+    { name: "Other Person", email: "other-settings@parkly.test", role: "SEEKER", passwordHash, phone: "+919000000000" },
   ]);
   ownerId = String(owner._id);
   otherId = String(other._id);
@@ -145,12 +145,12 @@ describe("account settings", () => {
     const loaded = await getAccountSettings(ownerId);
     assert.equal(loaded.notifications.inApp.bookingReminder, false);
     assert.equal(loaded.notifications.email.bookingCancelled, true);
-    assert.equal(loaded.role, "DRIVER");
-    await User.updateOne({ _id: ownerId }, { role: "HOST" });
-    assert.equal((await getAccountSettings(ownerId)).role, "HOST");
-    await User.updateOne({ _id: ownerId }, { role: "BOTH" });
-    assert.equal((await getAccountSettings(ownerId)).role, "BOTH");
-    await User.updateOne({ _id: ownerId }, { role: "DRIVER" });
+    assert.equal(loaded.role, "SEEKER");
+    await User.updateOne({ _id: ownerId }, { role: "PROVIDER" });
+    assert.equal((await getAccountSettings(ownerId)).role, "PROVIDER");
+    await User.updateOne({ _id: ownerId }, { role: "PROVIDER" });
+    assert.equal((await getAccountSettings(ownerId)).role, "PROVIDER");
+    await User.updateOne({ _id: ownerId }, { role: "SEEKER" });
   });
 
   it("revokes every signed login", async () => {

@@ -145,6 +145,36 @@ export interface PendingReview {
   blocked: boolean;
 }
 
+export interface HostReview {
+  id: string;
+  rating: number;
+  comment: string;
+  createdAt: string;
+  authorName: string;
+  spaceTitle: string;
+}
+
+/** Reviews drivers left on the provider's spaces (`GET /host/reviews`). */
+export function parseHostReviews(value: unknown): HostReview[] {
+  return list(value, "reviews").flatMap((item) => {
+    const row = record(item);
+    const id = text(row?.id || row?._id);
+    if (!row || !id) return [];
+    const user = record(row.userId);
+    const space = record(row.spaceId);
+    return [
+      {
+        id,
+        rating: money(row.rating),
+        comment: text(row.comment),
+        createdAt: text(row.createdAt),
+        authorName: text(user?.name) || "Driver",
+        spaceTitle: text(space?.title) || "Parking",
+      },
+    ];
+  });
+}
+
 export function parsePendingReviews(value: unknown): { blocked: boolean; skipsRemaining: number; requests: PendingReview[] } {
   const row = record(value);
   const skipsRemaining = money(row?.skipsRemaining);

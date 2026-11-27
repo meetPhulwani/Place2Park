@@ -33,7 +33,9 @@ const mail: MailDeps = {
   isProd: false,
   log: (line) => logs.push(line),
   send: async (msg) => {
-    mailbox.push({ to: msg.to, text: msg.text });
+    const otp = msg.template?.variables?.OTP;
+    const text = typeof otp === "string" || typeof otp === "number" ? String(otp) : String(msg.text ?? "");
+    mailbox.push({ to: msg.to, text });
   },
 };
 
@@ -41,7 +43,7 @@ function latestCode() {
   const text = mailbox.at(-1)?.text ?? "";
   const match = text.match(/\b(\d{6})\b/);
   if (!match) throw new Error("verification email was not captured");
-  return match[1];
+  return match[1] as string;
 }
 
 function assertCodeStaysOffLogs(code: string) {
@@ -85,7 +87,7 @@ describe("email OTP signup", () => {
     name: "Aarav Mehta",
     email: "aarav.mehta@gmail.com",
     password: "GoodPass1!",
-    role: "HOST" as const,
+    role: "PROVIDER" as const,
     phone: "+919876543210",
     acceptTerms: true,
     acceptPrivacy: true,
@@ -106,7 +108,7 @@ describe("email OTP signup", () => {
     const code = latestCode();
     const user = await completeEmailOtp(started.pendingToken, code);
     const stored = await User.findById(user._id).select("+passwordHash");
-    assert.equal(stored?.role, "HOST");
+    assert.equal(stored?.role, "PROVIDER");
     assert.equal(stored?.phone, "+919876543210");
     assert.equal(stored?.phoneVerified, false);
     assert.equal(await bcrypt.compare(signup.password, stored?.passwordHash ?? ""), true);
@@ -156,7 +158,7 @@ describe("email OTP signup", () => {
 
   it("returns the same challenge shape for an existing email or phone and does not send a code", async () => {
     const fresh = await startSignupEmailOtp({ ...signup, email: "brand.new.person@gmail.com", phone: "+919000000088" }, mail);
-    await User.create({ name: "Taken", email: signup.email, role: "DRIVER", phone: "+919000000099" });
+    await User.create({ name: "Taken", email: signup.email, role: "SEEKER", phone: "+919000000099" });
     const takenEmail = await startSignupEmailOtp(signup, mail);
     assert.deepEqual(Object.keys(takenEmail).sort(), Object.keys(fresh).sort());
     assert.equal(takenEmail.kind, "email");
@@ -168,7 +170,7 @@ describe("email OTP signup", () => {
     assert.equal(await User.countDocuments({ email: signup.email }), 1);
 
     await User.deleteMany({});
-    await User.create({ name: "Phone", email: "other.person@gmail.com", role: "DRIVER", phone: signup.phone });
+    await User.create({ name: "Phone", email: "other.person@gmail.com", role: "SEEKER", phone: signup.phone });
     const takenPhone = await startSignupEmailOtp({ ...signup, email: "fresh.person@gmail.com" }, mail);
     assert.equal(takenPhone.kind, "email");
     assert.equal(mailbox.filter((msg) => msg.to === "fresh.person@gmail.com").length, 0);
@@ -177,7 +179,7 @@ describe("email OTP signup", () => {
 
   it("rejects a phone that is taken by the time the code is verified", async () => {
     const started = await startSignupEmailOtp(signup, mail);
-    await User.create({ name: "Racer", email: "racer@gmail.com", role: "DRIVER", phone: signup.phone });
+    await User.create({ name: "Racer", email: "racer@gmail.com", role: "SEEKER", phone: signup.phone });
     await assert.rejects(
       () => completeEmailOtp(started.pendingToken, latestCode()),
       (err: unknown) => err instanceof ApiError && err.status === 400 && /couldn't complete signup/i.test(err.message)
@@ -322,32 +324,39 @@ describe("Google registration", () => {
   it("does not create an account when consent is missing", async () => {
     const started = await startRegistration();
     await assert.rejects(
-      () => completeGoogleRegistration(started.registrationToken, "DRIVER"),
+      () => completeGoogleRegistration(started.registrationToken, "SEEKER"),
       (err: unknown) => err instanceof ApiError && err.status === 400
     );
     assert.equal(await User.countDocuments({}), 0);
   });
 
-  it("creates a DRIVER account only after registration", async () => {
+  it("creates a SEEKER account only after registration", async () => {
     const started = await startRegistration();
-    const user = await completeGoogleRegistration(started.registrationToken, "DRIVER", { acceptTerms: true, acceptPrivacy: true });
-    assert.equal(user.role, "DRIVER");
+    const user = await completeGoogleRegistration(started.registrationToken, "SEEKER", { acceptTerms: true, acceptPrivacy: true });
+    assert.equal(user.role, "SEEKER");
     assert.equal(user.email, "new.driver@gmail.com");
     assert.equal(user.googleId, "google-new");
     const access = await runAuth(signToken(String(user._id), user.tokenVersion ?? 0));
     assert.equal(access.req.userId, String(user._id));
   });
 
-  it("creates a HOST account from the selected role", async () => {
+  it("creates a PROVIDER account from the selected role", async () => {
     const started = await startRegistration();
-    const user = await completeGoogleRegistration(started.registrationToken, "HOST", { acceptTerms: true, acceptPrivacy: true });
-    assert.equal(user.role, "HOST");
+    const user = await completeGoogleRegistration(started.registrationToken, "PROVIDER", { acceptTerms: true, acceptPrivacy: true });
+    assert.equal(user.role, "PROVIDER");
   });
 
-  it("creates a BOTH account from the selected role", async () => {
+  it("rejects legacy account roles at Google registration", async () => {
     const started = await startRegistration();
-    const user = await completeGoogleRegistration(started.registrationToken, "BOTH", { acceptTerms: true, acceptPrivacy: true });
-    assert.equal(user.role, "BOTH");
+    await assert.rejects(
+      () => completeGoogleRegistration(started.registrationToken, "HOST", { acceptTerms: true, acceptPrivacy: true }),
+      (err: unknown) => err instanceof ApiError && err.status === 400
+    );
+    await assert.rejects(
+      () => completeGoogleRegistration(started.registrationToken, "BOTH", { acceptTerms: true, acceptPrivacy: true }),
+      (err: unknown) => err instanceof ApiError && err.status === 400
+    );
+    assert.equal(await User.countDocuments({}), 0);
   });
 
   it("does not create an account when a new Google identity signs in", async () => {
@@ -363,7 +372,7 @@ describe("Google registration", () => {
       name: "Host",
       email: "host.person@gmail.com",
       googleId: "google-host",
-      role: "HOST",
+      role: "PROVIDER",
       phoneVerified: false,
     });
     const space = await ParkingSpace.create({
@@ -398,12 +407,12 @@ describe("Google registration", () => {
     if (started.kind !== "email") return;
     const code = latestCode();
     assert.equal(JSON.stringify(started).includes(code), false);
-    assert.equal((await User.findById(existing._id))?.role, "HOST");
+    assert.equal((await User.findById(existing._id))?.role, "PROVIDER");
     const blocked = await runAuth(started.pendingToken);
     assert.ok(blocked.err instanceof ApiError && blocked.err.status === 401);
     const user = await completeLoginOtp(started.pendingToken, code);
     assert.equal(String(user._id), String(existing._id));
-    assert.equal(user.role, "HOST");
+    assert.equal(user.role, "PROVIDER");
     await assert.rejects(
       () => completeLoginOtp(started.pendingToken, code),
       (err: unknown) => err instanceof ApiError && err.status === 400
@@ -418,7 +427,7 @@ describe("Google registration", () => {
       name: "Password",
       email: "password.person@gmail.com",
       passwordHash: await bcrypt.hash("GoodPass1!", 4),
-      role: "DRIVER",
+      role: "SEEKER",
     });
     await assert.rejects(
       () =>
@@ -431,16 +440,16 @@ describe("Google registration", () => {
     const again = await User.findById(existing._id).select("+googleId +passwordHash");
     assert.equal(again?.googleId ?? null, null);
     assert.ok(again?.passwordHash);
-    assert.equal(again?.role, "DRIVER");
+    assert.equal(again?.role, "SEEKER");
     assert.equal(mailbox.length, 0);
   });
 
-  it("keeps an existing BOTH role", async () => {
+  it("keeps an existing PROVIDER role", async () => {
     await User.create({
       name: "Both",
       email: "both.person@gmail.com",
       googleId: "google-both",
-      role: "BOTH",
+      role: "PROVIDER",
     });
     const started = await beginGoogleSignIn(
       { sub: "google-both", email: "both.person@gmail.com", emailVerified: true },
@@ -449,37 +458,37 @@ describe("Google registration", () => {
     assert.equal(started.kind, "email");
     if (started.kind !== "email") return;
     const user = await completeLoginOtp(started.pendingToken, latestCode());
-    assert.equal(user.role, "BOTH");
-    assert.equal((await User.findOne({ googleId: "google-both" }))?.role, "BOTH");
+    assert.equal(user.role, "PROVIDER");
+    assert.equal((await User.findOne({ googleId: "google-both" }))?.role, "PROVIDER");
     assert.equal(await User.countDocuments({}), 1);
   });
 
   it("rejects a second use of the same registration token", async () => {
     const started = await startRegistration();
-    await completeGoogleRegistration(started.registrationToken, "HOST", { acceptTerms: true, acceptPrivacy: true });
+    await completeGoogleRegistration(started.registrationToken, "PROVIDER", { acceptTerms: true, acceptPrivacy: true });
     await assert.rejects(
-      () => completeGoogleRegistration(started.registrationToken, "DRIVER", { acceptTerms: true, acceptPrivacy: true }),
+      () => completeGoogleRegistration(started.registrationToken, "SEEKER", { acceptTerms: true, acceptPrivacy: true }),
       (err: unknown) => err instanceof ApiError && err.status === 400
     );
     assert.equal(await User.countDocuments({}), 1);
-    assert.equal((await User.findOne({ googleId: "google-new" }))?.role, "HOST");
+    assert.equal((await User.findOne({ googleId: "google-new" }))?.role, "PROVIDER");
     const again = await beginGoogleSignIn(identity, mail);
     assert.equal(again.kind, "email");
     if (again.kind !== "email") return;
     const signedIn = await completeLoginOtp(again.pendingToken, latestCode());
-    assert.equal(signedIn.role, "HOST");
+    assert.equal(signedIn.role, "PROVIDER");
     assert.equal(await User.countDocuments({}), 1);
   });
 
   it("rejects an invalid or expired registration token", async () => {
     await assert.rejects(
-      () => completeGoogleRegistration("a".repeat(40), "DRIVER"),
+      () => completeGoogleRegistration("a".repeat(40), "SEEKER"),
       (err: unknown) => err instanceof ApiError && err.status === 400 && /expired/i.test(err.message)
     );
     const started = await startRegistration();
     await EmailOtpPending.updateMany({}, { $set: { expiresAt: new Date(Date.now() - 1000) } });
     await assert.rejects(
-      () => completeGoogleRegistration(started.registrationToken, "DRIVER", { acceptTerms: true, acceptPrivacy: true }),
+      () => completeGoogleRegistration(started.registrationToken, "SEEKER", { acceptTerms: true, acceptPrivacy: true }),
       (err: unknown) => err instanceof ApiError && err.status === 400 && /expired/i.test(err.message)
     );
     assert.equal(await User.countDocuments({}), 0);
@@ -501,12 +510,12 @@ describe("Google registration", () => {
     assert.equal(parsed.success, false);
     const signIn = googleLoginSchema.safeParse({
       credential: "a".repeat(20),
-      role: "HOST",
+      role: "PROVIDER",
       email: "attacker@gmail.com",
     });
     assert.equal(signIn.success, false);
-    const user = await completeGoogleRegistration(started.registrationToken, "DRIVER", { acceptTerms: true, acceptPrivacy: true });
-    assert.equal(user.role, "DRIVER");
+    const user = await completeGoogleRegistration(started.registrationToken, "SEEKER", { acceptTerms: true, acceptPrivacy: true });
+    assert.equal(user.role, "SEEKER");
   });
 
   it("does not let an email code finish Google registration", async () => {
@@ -524,7 +533,7 @@ describe("Google registration", () => {
       name: "Host Login",
       email: "host.login@gmail.com",
       passwordHash: await bcrypt.hash(password, 4),
-      role: "HOST",
+      role: "PROVIDER",
     });
     await assert.rejects(
       () => startPasswordLogin(existing.email, "WrongPass1!", mail),
@@ -534,7 +543,7 @@ describe("Google registration", () => {
     const started = await startPasswordLogin(existing.email, password, mail);
     assert.equal(started.kind, "email");
     assert.equal(await User.countDocuments({}), 1);
-    assert.equal((await User.findById(existing._id))?.role, "HOST");
+    assert.equal((await User.findById(existing._id))?.role, "PROVIDER");
     const blocked = await runAuth(started.pendingToken);
     assert.ok(blocked.err instanceof ApiError && blocked.err.status === 401);
     const code = latestCode();
@@ -545,17 +554,17 @@ describe("Google registration", () => {
     );
     const user = await completeLoginOtp(started.pendingToken, code);
     assert.equal(String(user._id), String(existing._id));
-    assert.equal(user.role, "HOST");
+    assert.equal(user.role, "PROVIDER");
     await assert.rejects(
       () => completeLoginOtp(started.pendingToken, code),
       (err: unknown) => err instanceof ApiError && err.status === 400
     );
-    const signed = loginSchema.safeParse({ email: existing.email, password, role: "DRIVER", otp: "123456" });
+    const signed = loginSchema.safeParse({ email: existing.email, password, role: "SEEKER", otp: "123456" });
     assert.equal(signed.success, false);
   });
 
   it("rejects a purpose token on protected routes", async () => {
-    const user = await User.create({ name: "Session", email: "session.person@gmail.com", role: "DRIVER" });
+    const user = await User.create({ name: "Session", email: "session.person@gmail.com", role: "SEEKER" });
     const crafted = jwt.sign({ sub: String(user._id), ver: 0, purpose: "email-otp" }, env.JWT_SECRET, {
       algorithm: "HS256",
     });
@@ -581,7 +590,7 @@ describe("password login email delivery", () => {
       name: "Host Login",
       email: "host.login@gmail.com",
       passwordHash: await bcrypt.hash(password, 4),
-      role: "HOST",
+      role: "PROVIDER",
     });
   }
 

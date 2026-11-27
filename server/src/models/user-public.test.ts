@@ -6,7 +6,7 @@ function hostWithPayout() {
   return new User({
     name: "Host",
     email: "host@parkly.test",
-    role: "HOST",
+    role: "PROVIDER",
     payoutProfile: {
       accountHolder: "A K Sharma",
       ifsc: "HDFC0001234",

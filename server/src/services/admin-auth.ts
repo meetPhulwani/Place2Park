@@ -224,7 +224,10 @@ export async function startAdminLogin(
   });
   logAdminOtp({ stage: "generated", category: "persisted", provider: "none", providerStatus: null, recipientDomain: domain });
   try {
-    const delivery = await deliverVerificationCode({ email: account!.email, code }, deps ?? mailOverride);
+    const delivery = await deliverVerificationCode(
+      { email: account!.email, code, userName: "Admin", expiryTime: "5 minutes" },
+      deps ?? mailOverride
+    );
     logAdminOtp({
       stage: "accepted",
       category: "sent",
@@ -316,7 +319,10 @@ export async function resendAdminOtp(token: string, req: Request, deps?: Outboun
     doc.otpHash = otpHash(code, doc.tokenHash);
     logAdminOtp({ stage: "generated", category: "persisted", provider: "none", providerStatus: null, recipientDomain: domain });
     try {
-      const delivery = await deliverVerificationCode({ email: account.email, code }, deps ?? mailOverride);
+      const delivery = await deliverVerificationCode(
+        { email: account.email, code, userName: "Admin", expiryTime: "5 minutes" },
+        deps ?? mailOverride
+      );
       doc.otpAttempts = 0;
       logAdminOtp({
         stage: "accepted",

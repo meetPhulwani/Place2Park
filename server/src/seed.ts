@@ -68,12 +68,12 @@ export async function seed() {
   const hash = await bcrypt.hash(PASSWORD, 10);
   const [_admin, driver, host1, host2, host3, extra1, extra2] = await User.create([
     { name: "Parkly Admin", email: demoEmail("admin"), role: "ADMIN", passwordHash: hash },
-    { name: "Aarav Mehta", email: demoEmail("driver"), role: "DRIVER", passwordHash: hash },
-    { name: "Priya Sharma", email: demoEmail("host"), role: "BOTH", hostVerified: true, passwordHash: hash },
-    { name: "Rohan Kulkarni", email: demoEmail("rohan"), role: "HOST", hostVerified: true, passwordHash: hash },
-    { name: "Meera Iyer", email: demoEmail("meera"), role: "HOST", passwordHash: hash },
-    { name: "Kabir Anand", email: demoEmail("kabir"), role: "DRIVER", passwordHash: hash },
-    { name: "Sneha Patil", email: demoEmail("sneha"), role: "DRIVER", passwordHash: hash },
+    { name: "Aarav Mehta", email: demoEmail("driver"), role: "SEEKER", passwordHash: hash },
+    { name: "Priya Sharma", email: demoEmail("host"), role: "PROVIDER", hostVerified: true, passwordHash: hash },
+    { name: "Rohan Kulkarni", email: demoEmail("rohan"), role: "PROVIDER", hostVerified: true, passwordHash: hash },
+    { name: "Meera Iyer", email: demoEmail("meera"), role: "PROVIDER", passwordHash: hash },
+    { name: "Kabir Anand", email: demoEmail("kabir"), role: "SEEKER", passwordHash: hash },
+    { name: "Sneha Patil", email: demoEmail("sneha"), role: "SEEKER", passwordHash: hash },
   ]);
 
   await Vehicle.create({ userId: driver._id, type: "CAR", make: "Hyundai", model: "i20", plate: "MH02AB1234" });

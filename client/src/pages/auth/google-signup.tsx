@@ -12,7 +12,7 @@ import { AuthLegalLinks } from "@/components/auth-legal-links";
 import { cn } from "@/lib/utils";
 
 function isSignupRole(value: unknown): value is SignupRole {
-  return value === "DRIVER" || value === "HOST" || value === "BOTH";
+  return value === "SEEKER" || value === "PROVIDER";
 }
 
 export default function GoogleSignupPage() {

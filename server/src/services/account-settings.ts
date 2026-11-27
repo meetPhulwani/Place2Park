@@ -119,7 +119,7 @@ async function issueChange(input: {
   });
   try {
     if (deps.deliver) await deps.deliver({ email: input.email, code });
-    else await deliverVerificationCode({ email: input.email, code }, deps);
+    else await deliverVerificationCode({ email: input.email, code, userName: input.name, expiryTime: "5 minutes" }, deps);
   } catch {
     await EmailOtpPending.deleteOne({ tokenHash: hashPendingToken(token) });
     throw new ApiError(503, "We couldn't send the verification code. Try again shortly.");

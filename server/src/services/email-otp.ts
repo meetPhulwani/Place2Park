@@ -7,6 +7,7 @@ import { consentGranted, recordRegistrationConsent } from "./consent.js";
 import { env } from "../config/env.js";
 import { resolveGoogleAccountLink } from "./auth-accounts.js";
 import { deliverVerificationCode, type OutboundMailDeps } from "./email.js";
+import { queueWelcomeEmail } from "./email-templates.js";
 
 const OTP_TTL_MS = 5 * 60 * 1000;
 const PENDING_TTL_MS = 15 * 60 * 1000;
@@ -15,7 +16,7 @@ const MAX_ATTEMPTS = 5;
 
 const EXPIRED = "This verification has expired. Start again.";
 const GOOGLE_REGISTER = "google-register";
-const ACCOUNT_ROLES = new Set(["DRIVER", "HOST", "BOTH"]);
+const ACCOUNT_ROLES = new Set(["SEEKER", "PROVIDER"]);
 const CODE_EXPIRED = "That code has expired.";
 const CODE_INCORRECT = "That code is incorrect.";
 const TOO_MANY = "Too many incorrect attempts. Request a new code.";
@@ -74,9 +75,9 @@ function challenge(token: string, email: string, sentAt: Date, codeExpiresAt: Da
   };
 }
 
-async function sendCode(email: string, code: string, deps?: MailDeps) {
+async function sendCode(email: string, code: string, userName: string, deps?: MailDeps) {
   try {
-    await deliverVerificationCode({ email, code }, deps);
+    await deliverVerificationCode({ email, code, userName, expiryTime: "5 minutes" }, deps);
   } catch {
     throw new ApiError(503, "We couldn't send the verification code. Try again shortly.");
   }
@@ -104,7 +105,7 @@ async function issuePending(
     name: string;
     userId?: string;
     passwordHash?: string;
-    role?: "DRIVER" | "HOST" | "BOTH";
+    role?: "SEEKER" | "PROVIDER";
     phone?: string;
     googleSub?: string;
     image?: string;
@@ -132,7 +133,7 @@ async function issuePending(
     email: fields.email,
     name: fields.name,
     passwordHash: fields.passwordHash,
-    role: fields.role ?? "DRIVER",
+    role: fields.role ?? "SEEKER",
     phone: fields.phone ?? "",
     googleSub: fields.googleSub ?? "",
     image: fields.image ?? "",
@@ -147,7 +148,7 @@ async function issuePending(
   });
   if (!options?.inert) {
     try {
-      await sendCode(fields.email, code, deps);
+      await sendCode(fields.email, code, fields.name, deps);
     } catch (err) {
       await EmailOtpPending.deleteOne({ tokenHash: hashPendingToken(token) });
       throw err;
@@ -168,7 +169,7 @@ export async function startSignupEmailOtp(
     name: string;
     email: string;
     password: string;
-    role: "DRIVER" | "HOST" | "BOTH";
+    role: "SEEKER" | "PROVIDER";
     phone: string;
     acceptTerms?: boolean;
     acceptPrivacy?: boolean;
@@ -298,13 +299,13 @@ async function issueGoogleRegistration(identity: {
   };
 }
 
-/** Creates the account only after the person chooses DRIVER, HOST, or BOTH. */
+/** Creates the account only after the person chooses SEEKER or PROVIDER. */
 export async function completeGoogleRegistration(
   registrationToken: string,
   role: string,
   consent: { acceptTerms?: boolean; acceptPrivacy?: boolean } = {}
 ) {
-  if (!ACCOUNT_ROLES.has(role)) throw new ApiError(400, "Choose Driver, Host, or Both.");
+  if (!ACCOUNT_ROLES.has(role)) throw new ApiError(400, "Choose Seeker or Provider.");
   const doc = await loadPending(registrationToken);
   if (!consentGranted(consent)) {
     throw new ApiError(400, "Accept the Terms & Conditions and acknowledge the Privacy Policy.");
@@ -342,6 +343,7 @@ export async function completeGoogleRegistration(
       role,
     });
     await recordRegistrationConsent(String(user._id), "google-registration");
+    queueWelcomeEmail({ to: email, userName: user.name, userId: String(user._id) });
     return user;
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -370,7 +372,7 @@ export async function resendEmailOtp(pendingToken: string, deps?: MailDeps) {
   const codeExpiresAt = new Date(claimedAt.getTime() + OTP_TTL_MS);
   if (!doc.inert) {
     try {
-      await sendCode(doc.email, code, deps);
+      await sendCode(doc.email, code, doc.name || "there", deps);
     } catch (err) {
       await EmailOtpPending.updateOne(
         { _id: doc._id, sentAt: claimedAt, consumed: false },
@@ -501,6 +503,7 @@ export async function completeEmailOtp(pendingToken: string, otp: string) {
       phone: doc.phone,
     });
     await recordRegistrationConsent(String(user._id), "registration");
+    queueWelcomeEmail({ to: email, userName: user.name, userId: String(user._id) });
     return user;
   } catch (err) {
     if (err instanceof ApiError) throw err;

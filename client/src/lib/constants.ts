@@ -1,7 +1,9 @@
 // Application-level enums (DB stores strings; validate at the boundary).
 
-export const ROLES = ["DRIVER", "HOST", "BOTH", "ADMIN"] as const;
+export const ROLES = ["SEEKER", "PROVIDER", "ADMIN"] as const;
 export type Role = (typeof ROLES)[number];
+/** Temporary read compatibility until DB migration finishes. */
+export const LEGACY_ROLES = ["DRIVER", "HOST"] as const;
 
 export const BOOKING_STATUSES = [
   "PENDING",

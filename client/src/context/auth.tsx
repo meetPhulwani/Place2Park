@@ -6,7 +6,7 @@ export interface AuthUser {
   name: string;
   email: string;
   image?: string | null;
-  role: "DRIVER" | "HOST" | "BOTH" | "ADMIN";
+  role: "SEEKER" | "PROVIDER" | "ADMIN" | "DRIVER" | "HOST";
   status: string;
   hostVerified: boolean;
   phone?: string;
@@ -81,5 +81,13 @@ export function useAuth() {
 }
 
 export function isHostRole(role?: string) {
-  return role === "HOST" || role === "BOTH";
+  return role === "PROVIDER" || role === "HOST" || role === "ADMIN";
+}
+
+export function isProviderRole(role?: string) {
+  return isHostRole(role);
+}
+
+export function isSeekerRole(role?: string) {
+  return role === "SEEKER" || role === "DRIVER";
 }

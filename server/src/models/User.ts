@@ -8,7 +8,7 @@ const userSchema = new Schema(
     passwordHash: { type: String, select: false },
     googleId: { type: String, index: true, sparse: true },
     image: { type: String },
-    role: { type: String, enum: ROLES, default: "DRIVER", index: true },
+    role: { type: String, enum: ROLES, default: "SEEKER", index: true },
     status: { type: String, enum: ["ACTIVE", "SUSPENDED", "DELETION_PENDING", "DELETED"], default: "ACTIVE" },
     deletedAt: { type: Date },
     deletionRequestedAt: { type: Date },

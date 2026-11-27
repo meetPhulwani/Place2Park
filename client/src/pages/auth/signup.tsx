@@ -18,13 +18,12 @@ const PASSWORD_MESSAGE =
   "Use at least 8 characters with one uppercase letter, one number, and one special character.";
 
 const ROLE_LABEL: Record<SignupRole, string> = {
-  DRIVER: "Find parking",
-  HOST: "List parking",
-  BOTH: "Both",
+  SEEKER: "Find parking",
+  PROVIDER: "List parking",
 };
 
 function isSignupRole(value: unknown): value is SignupRole {
-  return value === "DRIVER" || value === "HOST" || value === "BOTH";
+  return value === "SEEKER" || value === "PROVIDER";
 }
 
 function passwordIssue(password: string) {

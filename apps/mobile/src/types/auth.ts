@@ -1,4 +1,5 @@
-export type AccountRole = "DRIVER" | "HOST" | "BOTH" | "ADMIN";
+/** Canonical account roles after migration. Legacy DRIVER/HOST remain readable until DB migrate. */
+export type AccountRole = "SEEKER" | "PROVIDER" | "ADMIN" | "DRIVER" | "HOST";
 
 export interface AuthUser {
   id: string;
@@ -40,7 +41,7 @@ export interface SignupInput {
   email: string;
   password: string;
   phone: string;
-  role: "DRIVER" | "HOST" | "BOTH";
+  role: "SEEKER" | "PROVIDER";
   acceptTerms: boolean;
   acceptPrivacy: boolean;
 }

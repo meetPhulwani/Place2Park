@@ -5,10 +5,12 @@ import {
   parseHostEarnings,
   parseHostListings,
   parseHostOverview,
+  parseHostReviews,
   type HostBooking,
   type HostEarnings,
   type HostListing,
   type HostOverview,
+  type HostReview,
 } from "../lib/marketplace";
 
 export function fetchHostOverview(client: ApiClient) {
@@ -48,6 +50,10 @@ export function fetchHostEarnings(client: ApiClient): Promise<HostEarnings> {
   return client.request<unknown>("/host/earnings").then(parseHostEarnings);
 }
 
+export function fetchHostReviews(client: ApiClient): Promise<HostReview[]> {
+  return client.request<unknown>("/host/reviews").then(parseHostReviews);
+}
+
 export function requestPayout(client: ApiClient) {
   return client.request<unknown>("/host/payouts/request", { method: "POST", body: {} });
 }
@@ -69,4 +75,4 @@ export function becomeHost(client: ApiClient) {
   return client.request<unknown>("/users/me/become-host", { method: "POST", body: {} });
 }
 
-export type { HostListing, HostOverview };
+export type { HostListing, HostOverview, HostReview };

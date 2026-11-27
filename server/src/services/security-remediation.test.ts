@@ -129,7 +129,7 @@ describe("paused listings", () => {
       (err: unknown) => err instanceof ApiError && err.status === 404
     );
     const res = jsonRes();
-    await detail({ params: { id }, userId: String(hostId), userRole: "HOST" } as unknown as AuthedRequest, res);
+    await detail({ params: { id }, userId: String(hostId), userRole: "PROVIDER" } as unknown as AuthedRequest, res);
     assert.equal(res.statusCode, 200);
     const body = res.body as { data?: { space?: { status?: string } } };
     assert.equal(body.data?.space?.status, "PAUSED");

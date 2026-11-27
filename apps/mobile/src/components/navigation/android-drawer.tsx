@@ -11,16 +11,21 @@ import {
   View,
 } from "react-native";
 import { router, usePathname, type Href } from "expo-router";
+import Building2 from "lucide-react-native/icons/building-2";
 import CalendarCheck from "lucide-react-native/icons/calendar-check";
 import Compass from "lucide-react-native/icons/compass";
 import Heart from "lucide-react-native/icons/heart";
+import LayoutDashboard from "lucide-react-native/icons/layout-dashboard";
 import LogOut from "lucide-react-native/icons/log-out";
 import Settings from "lucide-react-native/icons/settings";
 import UserRound from "lucide-react-native/icons/user-round";
+import Wallet from "lucide-react-native/icons/wallet";
 import X from "lucide-react-native/icons/x";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { colors, fonts, layout, type } from "../../constants/theme";
 import { EXPLORE_HOME_HREF } from "../../lib/home-navigation";
+import { PROVIDER_DRAWER_ITEMS } from "../../lib/provider-navigation";
+import { isProviderRole } from "../../lib/settings";
 import { useAuth } from "../../services/auth-context";
 import { Logo } from "../logo";
 import { AndroidDrawerContext } from "./android-drawer-context";
@@ -44,7 +49,7 @@ function pathMatches(pathname: string, candidates: string[]) {
   });
 }
 
-const NAV_ITEMS: NavItem[] = [
+const SEEKER_NAV: NavItem[] = [
   {
     key: "explore",
     label: "Explore",
@@ -54,7 +59,8 @@ const NAV_ITEMS: NavItem[] = [
       !pathname.includes("saved") &&
       !pathname.includes("bookings") &&
       !pathname.includes("profile") &&
-      !pathname.includes("settings"),
+      !pathname.includes("settings") &&
+      !pathname.includes("host"),
     Icon: Compass,
   },
   {
@@ -68,7 +74,7 @@ const NAV_ITEMS: NavItem[] = [
     key: "bookings",
     label: "Bookings",
     href: "/(app)/(tabs)/bookings" as Href,
-    match: (pathname) => pathMatches(pathname, ["/bookings", "/(app)/(tabs)/bookings"]),
+    match: (pathname) => pathMatches(pathname, ["/bookings", "/(app)/(tabs)/bookings"]) && !pathname.includes("host"),
     Icon: CalendarCheck,
   },
   {
@@ -86,6 +92,25 @@ const NAV_ITEMS: NavItem[] = [
     Icon: Settings,
   },
 ];
+
+const PROVIDER_ICONS: Record<string, typeof Compass> = {
+  dashboard: LayoutDashboard,
+  spaces: Building2,
+  bookings: CalendarCheck,
+  earnings: Wallet,
+  profile: UserRound,
+  settings: Settings,
+};
+
+function providerNavItems(): NavItem[] {
+  return PROVIDER_DRAWER_ITEMS.map((item) => ({
+    key: item.key,
+    label: item.drawerLabel,
+    href: item.href,
+    match: item.match,
+    Icon: PROVIDER_ICONS[item.key] ?? Compass,
+  }));
+}
 
 export function AndroidDrawerProvider({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -110,6 +135,8 @@ function AndroidSideDrawer({ visible, onClose }: { visible: boolean; onClose: ()
   const pathname = usePathname();
   const { state, logout } = useAuth();
   const user = state.status === "signed-in" ? state.user : null;
+  const provider = isProviderRole(user?.role);
+  const navItems = provider ? providerNavItems() : SEEKER_NAV;
   const progress = useRef(new Animated.Value(0)).current;
   const [mounted, setMounted] = useState(visible);
 
@@ -178,7 +205,7 @@ function AndroidSideDrawer({ visible, onClose }: { visible: boolean; onClose: ()
             </View>
           ) : null}
           <View style={styles.navList}>
-            {NAV_ITEMS.map((item) => {
+            {navItems.map((item) => {
               const active = item.match(pathname);
               const color = active ? colors.blue : colors.charcoal;
               return (

@@ -101,5 +101,7 @@ export function authorize(...roles: string[]) {
   };
 }
 
-export const hostOnly = authorize("HOST", "BOTH");
+/** Provider listing/earnings routes. Legacy HOST remains until DB migration. */
+export const hostOnly = authorize("PROVIDER", "HOST", "ADMIN");
+export const providerOnly = hostOnly;
 export const adminOnly = authorize("ADMIN");

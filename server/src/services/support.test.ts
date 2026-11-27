@@ -23,7 +23,7 @@ let strangerId: mongoose.Types.ObjectId;
 let adminId: mongoose.Types.ObjectId;
 let bookingId: mongoose.Types.ObjectId;
 
-async function user(name: string, role: "DRIVER" | "HOST" | "ADMIN") {
+async function user(name: string, role: "SEEKER" | "PROVIDER" | "ADMIN") {
   const doc = await User.create({ name, email: `${name}.${Date.now()}@example.com`, role });
   return doc._id;
 }
@@ -51,9 +51,9 @@ async function booking() {
 before(async () => {
   memory = await MongoMemoryServer.create({ instance: { launchTimeout: 120000 } });
   await mongoose.connect(memory.getUri("parkly-support"));
-  driverId = await user("Driver", "DRIVER");
-  hostId = await user("Host", "HOST");
-  strangerId = await user("Stranger", "DRIVER");
+  driverId = await user("Driver", "SEEKER");
+  hostId = await user("Host", "PROVIDER");
+  strangerId = await user("Stranger", "SEEKER");
   adminId = await user("Admin", "ADMIN");
   bookingId = await booking();
 });

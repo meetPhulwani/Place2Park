@@ -44,8 +44,8 @@ describe("required unique indexes", () => {
     const users = mongoose.connection.db!.collection("users");
     await users.dropIndexes().catch(() => undefined);
     await users.insertMany([
-      { name: "A", email: "dup@parkly.test", role: "DRIVER" },
-      { name: "B", email: "dup@parkly.test", role: "DRIVER" },
+      { name: "A", email: "dup@parkly.test", role: "SEEKER" },
+      { name: "B", email: "dup@parkly.test", role: "SEEKER" },
     ]);
     const report = await inspectUniqueIndexes(mongoose.connection);
     const email = report.find((row) => row.collection === "users" && row.fields.join(",") === "email");
@@ -59,8 +59,8 @@ describe("required unique indexes", () => {
     const users = mongoose.connection.db!.collection("users");
     await users.dropIndexes().catch(() => undefined);
     await users.insertMany([
-      { name: "A", email: "dup2@parkly.test", role: "DRIVER" },
-      { name: "B", email: "dup2@parkly.test", role: "DRIVER" },
+      { name: "A", email: "dup2@parkly.test", role: "SEEKER" },
+      { name: "B", email: "dup2@parkly.test", role: "SEEKER" },
     ]);
     const before = await mongoose.connection.db!.collection("users").indexes();
     const result = await applyUniqueIndexes(mongoose.connection, { apply: true });
@@ -81,7 +81,7 @@ describe("required unique indexes", () => {
 
   it("creates a missing unique index when the collection is clean", async () => {
     await mongoose.connection.db!.collection("users").dropIndexes().catch(() => undefined);
-    await User.create({ name: "Only", email: "only@parkly.test", role: "DRIVER" });
+    await User.create({ name: "Only", email: "only@parkly.test", role: "SEEKER" });
     const result = await applyUniqueIndexes(mongoose.connection, { apply: true });
     const email = result.find((row) => row.collection === "users" && row.fields.join(",") === "email");
     assert.equal(email?.created || email?.alreadyExisted, true);
@@ -125,7 +125,7 @@ describe("required unique indexes", () => {
     const users = mongoose.connection.db!.collection("users");
     await users.dropIndexes().catch(() => undefined);
     await users.createIndex({ email: 1 }, { name: "email_1" });
-    await users.insertOne({ name: "Only", email: "safe@parkly.test", role: "DRIVER" });
+    await users.insertOne({ name: "Only", email: "safe@parkly.test", role: "SEEKER" });
     const before = await users.indexes();
     const nonUnique = before.find((idx) => JSON.stringify(idx.key) === JSON.stringify({ email: 1 }));
     assert.equal(nonUnique?.unique, undefined);

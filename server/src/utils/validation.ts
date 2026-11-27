@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { isAllowedListingImageUrl } from "../services/media.js";
-import { ALLOWED_DURATIONS_MINS, LEVELS, PROPERTY_TYPES, REPORT_REASONS, VEHICLE_TYPES } from "./constants.js";
+import { ALLOWED_DURATIONS_MINS, LEVELS, PROPERTY_TYPES, REPORT_REASONS, SIGNUP_ROLES, VEHICLE_TYPES } from "./constants.js";
 import { FAQ_CATEGORIES } from "./faq-constants.js";
 import { DRIVER_REPORT_CATEGORIES, HOST_REPORT_CATEGORIES, SUPPORT_CATEGORIES, TICKET_PRIORITIES, TICKET_STATUSES } from "./support-constants.js";
 import { passwordIssue } from "./password.js";
@@ -24,7 +24,7 @@ export const signupSchema = z.object({
   name: z.string().trim().min(2, "Enter your name").max(80),
   email: z.string().trim().toLowerCase().email("Enter a valid email").max(254),
   password: signupPassword,
-  role: z.enum(["DRIVER", "HOST", "BOTH"]).default("DRIVER"),
+  role: z.enum(SIGNUP_ROLES).default("SEEKER"),
   phone: indianMobile,
   acceptTerms: z.literal(true, { message: "Accept the Terms & Conditions." }),
   acceptPrivacy: z.literal(true, { message: "Acknowledge the Privacy Policy." }),
@@ -59,7 +59,7 @@ export const googleLoginSchema = z.object({
 
 export const googleRegistrationSchema = z.object({
   registrationToken: z.string().trim().min(20).max(200),
-  role: z.enum(["DRIVER", "HOST", "BOTH"]),
+  role: z.enum(SIGNUP_ROLES),
   acceptTerms: z.literal(true, { message: "Accept the Terms & Conditions." }),
   acceptPrivacy: z.literal(true, { message: "Acknowledge the Privacy Policy." }),
 }).strict();

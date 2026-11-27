@@ -29,13 +29,13 @@ describe("signup credentials", () => {
       email: "aarav@example.com",
       password: "GoodPass1!",
       phone: "9876543210",
-      role: "DRIVER",
+      role: "SEEKER",
       acceptTerms: true,
       acceptPrivacy: true,
     });
     assert.equal(ok.success, true);
     if (ok.success) assert.equal("accountNumber" in ok.data, false);
-    const base = { name: "Aarav Mehta", email: "aarav@example.com", password: "GoodPass1!", phone: "9876543210", role: "DRIVER" as const };
+    const base = { name: "Aarav Mehta", email: "aarav@example.com", password: "GoodPass1!", phone: "9876543210", role: "SEEKER" as const };
     assert.equal(signupSchema.safeParse(base).success, false);
     assert.equal(signupSchema.safeParse({ ...base, acceptTerms: true }).success, false);
     assert.equal(signupSchema.safeParse({ ...base, acceptPrivacy: true }).success, false);
@@ -104,9 +104,9 @@ describe("signup credentials", () => {
 
   it("sends the code through the mailer without logging it", async () => {
     const lines: string[] = [];
-    let sent = "";
+    let sentOtp = "";
     const result = await deliverVerificationCode(
-      { email: "aarav@gmail.com", code: "654321" },
+      { email: "aarav@gmail.com", code: "654321", userName: "Aarav" },
       {
         isProd: true,
         cfg: {
@@ -118,13 +118,13 @@ describe("signup credentials", () => {
           RESEND_API_KEY: "re_test",
         },
         send: async (msg) => {
-          sent = msg.text;
+          sentOtp = String(msg.template?.variables?.OTP ?? msg.text ?? "");
         },
         log: (msg) => lines.push(msg),
       }
     );
     assert.equal(result.provider, "delegate");
-    assert.equal(sent.includes("654321"), true);
+    assert.equal(sentOtp.includes("654321"), true);
     assert.equal(lines.some((line) => line.includes("654321")), false);
   });
 });

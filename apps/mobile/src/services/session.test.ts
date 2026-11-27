@@ -4,7 +4,7 @@ import { ApiRequestError } from "../api/client";
 import type { AuthUser } from "../types/auth";
 import { invalidateStartup, logoutLocal, restoreSession, shouldClearSessionCache, startupRestore, withChallenge } from "./session";
 
-const user: AuthUser = { id: "abc", name: "Asha", email: "asha@place2park.test", role: "DRIVER", status: "ACTIVE" };
+const user: AuthUser = { id: "abc", name: "Asha", email: "asha@place2park.test", role: "SEEKER", status: "ACTIVE" };
 
 describe("session", () => {
   it("restores a valid token and clears an expired one", async () => {

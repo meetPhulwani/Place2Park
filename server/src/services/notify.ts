@@ -48,12 +48,16 @@ export async function notify(
   await sendEmailIfConfigured(user, type, title, body);
 }
 
+/** Booking confirmation emails use published Resend templates from bookings.ts. */
+const TEMPLATE_EMAIL_TYPES = new Set<NotificationType>(["BOOKING_CONFIRMED", "HOST_NEW_BOOKING"]);
+
 async function sendEmailIfConfigured(
   user: { email?: string; notifications?: unknown } | null,
   type: NotificationType,
   subject: string,
   text: string
 ) {
+  if (TEMPLATE_EMAIL_TYPES.has(type)) return;
   if (!isEmailConfigured()) return;
   const report = evaluateEmailDeliveryConfig(env, isProd);
   if (isProd && !report.sendEnabled) return;

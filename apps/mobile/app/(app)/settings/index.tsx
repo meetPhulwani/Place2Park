@@ -7,9 +7,9 @@ import { useAuth } from "../../../src/services/auth-context";
 
 export default function SettingsHome() {
   const { state } = useAuth();
-  const role = state.status === "signed-in" ? state.user.role : "DRIVER";
+  const role = state.status === "signed-in" ? state.user.role : "SEEKER";
   return (
-    <Screen scroll>
+    <Screen scroll tabInset>
       <BrandHeader />
       <Header title="Settings" subtitle="Account, security, notifications, privacy, and payments." onBack={() => router.back()} />
       <SectionHeader title="Account" />
@@ -26,9 +26,9 @@ export default function SettingsHome() {
       </SettingsCard>
       {isHostRole(role) ? (
         <>
-          <SectionHeader title="Host" />
+          <SectionHeader title="Provider" />
           <SettingsCard>
-            <SettingLink label="Host settings" detail="Verification and payout account" onPress={() => router.push("/(app)/settings/host" as Href)} />
+            <SettingLink label="Provider settings" detail="Verification and payout account" onPress={() => router.push("/(app)/settings/host" as Href)} />
           </SettingsCard>
         </>
       ) : null}

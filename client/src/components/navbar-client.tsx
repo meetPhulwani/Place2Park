@@ -12,7 +12,7 @@ import { Avatar } from "./ui/avatar";
 import { cn } from "@/lib/utils";
 
 export function showHostDashboardLink(role?: string | null) {
-  return !!role && ["HOST", "BOTH", "ADMIN"].includes(role);
+  return !!role && ["PROVIDER", "HOST", "ADMIN"].includes(role);
 }
 
 export function UserMenu({
@@ -50,7 +50,7 @@ export function UserMenu({
     { href: "/bookings", label: "My bookings", icon: CalendarClock },
     { href: "/saved", label: "Saved", icon: Heart },
     { href: "/settings", label: "Settings", icon: Settings },
-    ...(["HOST", "BOTH", "ADMIN"].includes(role)
+    ...(["PROVIDER", "HOST", "ADMIN"].includes(role)
       ? [{ href: "/host", label: "Host dashboard", icon: Building2 }]
       : []),
     { href: "/help", label: "Help Center", icon: CircleHelp },

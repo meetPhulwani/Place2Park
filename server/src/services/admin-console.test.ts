@@ -82,7 +82,12 @@ async function login(email: string, password: string, answer: string, secret: st
 before(async () => {
   memory = await MongoMemoryServer.create({ instance: { launchTimeout: 120000 } });
   await mongoose.connect(memory.getUri("parkly-console"));
-  setConsoleMailDeps({ send: async (msg) => { lastMail = msg.text; } });
+  setConsoleMailDeps({
+    send: async (msg) => {
+      const otp = msg.template?.variables?.OTP;
+      lastMail = typeof otp === "string" || typeof otp === "number" ? String(otp) : String(msg.text ?? "");
+    },
+  });
   owner.secret = "JBSWY3DPEHPK3PXPJBSWY3DPEHPK3PXP";
   await provisionSuperAdmin({
     email: owner.email,
@@ -116,7 +121,7 @@ describe("isolated admin console", () => {
       name: "Driver",
       email: "driver@place2park.me",
       passwordHash: await bcrypt.hash("Driver1!ok", 10),
-      role: "DRIVER",
+      role: "SEEKER",
     });
     const token = signToken(String(user._id), user.tokenVersion ?? 0);
     const crossed = await request("GET", "/api/console/users", undefined, { authorization: `Bearer ${token}` });
@@ -249,11 +254,16 @@ describe("isolated admin console", () => {
       name: "Owner Copy",
       email: owner.email,
       password: "Console1!ok",
-      role: "DRIVER",
+      role: "SEEKER",
       phone: "9876543210",
       acceptTerms: true,
       acceptPrivacy: true,
-    }, { send: async (msg) => { lastMail = msg.text; } });
+    }, {
+      send: async (msg) => {
+        const otp = msg.template?.variables?.OTP;
+        lastMail = typeof otp === "string" || typeof otp === "number" ? String(otp) : String(msg.text ?? "");
+      },
+    });
     assert.equal(await User.exists({ email: owner.email }), null);
   });
 
@@ -273,7 +283,12 @@ describe("isolated admin console", () => {
       assert.equal(otp.status, 401);
       assert.equal(cookieValue(otp.cookies, "p2p_adm"), "");
     } finally {
-      setConsoleMailDeps({ send: async (msg) => { lastMail = msg.text; } });
+      setConsoleMailDeps({
+        send: async (msg) => {
+          const otp = msg.template?.variables?.OTP;
+          lastMail = typeof otp === "string" || typeof otp === "number" ? String(otp) : String(msg.text ?? "");
+        },
+      });
     }
     await AdminAccount.updateOne({ email: owner.email }, { $set: { status: "DISABLED" } });
     const inactive = await request("POST", "/api/console/auth/start", { email: owner.email, password: owner.password });

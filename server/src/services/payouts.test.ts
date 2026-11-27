@@ -103,9 +103,9 @@ before(async () => {
   memory = await MongoMemoryServer.create({ instance: { launchTimeout: 120000 } });
   await mongoose.connect(memory.getUri("parkly-payout-test"));
   const [host, admin, driver] = await User.create([
-    { name: "Host User", email: "host-payout@parkly.test", role: "HOST" },
+    { name: "Host User", email: "host-payout@parkly.test", role: "PROVIDER" },
     { name: "Admin User", email: "admin-payout@parkly.test", role: "ADMIN" },
-    { name: "Driver User", email: "driver-payout@parkly.test", role: "DRIVER" },
+    { name: "Driver User", email: "driver-payout@parkly.test", role: "SEEKER" },
   ]);
   hostId = String(host._id);
   adminId = String(admin._id);
@@ -514,7 +514,7 @@ describe("payout beneficiary details", () => {
     const other = await User.create({
       name: "Intruder",
       email: `intruder-${Date.now()}@parkly.test`,
-      role: "HOST",
+      role: "PROVIDER",
       passwordHash: await bcrypt.hash("Host1!ok", 10),
     });
     await assert.rejects(
@@ -536,7 +536,7 @@ describe("payout beneficiary details", () => {
 
   it("does not return another host's payout details", async () => {
     await createHostPayoutDetails(hostId, PAYOUT_INPUT);
-    const other = await User.create({ name: "Other Host", email: `other-${Date.now()}@parkly.test`, role: "HOST" });
+    const other = await User.create({ name: "Other Host", email: `other-${Date.now()}@parkly.test`, role: "PROVIDER" });
     const otherView = await getHostPayoutDetails(String(other._id));
     assert.equal(otherView.configured, false);
     assert.equal(JSON.stringify(otherView).includes("123456789012"), false);
@@ -563,9 +563,9 @@ describe("payout beneficiary details", () => {
         }
       });
     });
-    const driverReq = { headers: { authorization: `Bearer ${signToken(driverId)}` }, userRole: "DRIVER" } as AuthedRequest;
+    const seekerReq = { headers: { authorization: `Bearer ${signToken(driverId)}` }, userRole: "SEEKER" } as AuthedRequest;
     await new Promise<void>((resolve, reject) => {
-      hostOnly(driverReq, {} as never, (err) => {
+      hostOnly(seekerReq, {} as never, (err) => {
         try {
           assert.ok(err instanceof ApiError && err.status === 403);
           resolve();
@@ -574,13 +574,24 @@ describe("payout beneficiary details", () => {
         }
       });
     });
-    const hostReq = { userRole: "HOST" } as AuthedRequest;
+    const providerReq = { userRole: "PROVIDER" } as AuthedRequest;
     await new Promise<void>((resolve, reject) => {
-      hostOnly(hostReq, {} as never, (err) => (err ? reject(err) : resolve()));
+      hostOnly(providerReq, {} as never, (err) => (err ? reject(err) : resolve()));
+    });
+    const legacyHostReq = { userRole: "HOST" } as AuthedRequest;
+    await new Promise<void>((resolve, reject) => {
+      hostOnly(legacyHostReq, {} as never, (err) => (err ? reject(err) : resolve()));
     });
     const bothReq = { userRole: "BOTH" } as AuthedRequest;
     await new Promise<void>((resolve, reject) => {
-      hostOnly(bothReq, {} as never, (err) => (err ? reject(err) : resolve()));
+      hostOnly(bothReq, {} as never, (err) => {
+        try {
+          assert.ok(err instanceof ApiError && err.status === 403);
+          resolve();
+        } catch (error) {
+          reject(error);
+        }
+      });
     });
   });
 });

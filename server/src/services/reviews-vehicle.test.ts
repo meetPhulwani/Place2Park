@@ -52,9 +52,9 @@ describe("two-sided reviews and vehicle arrival", () => {
     memory = await MongoMemoryServer.create({ instance: { launchTimeout: 120000 } });
     await mongoose.connect(memory.getUri("parkly-reviews-vehicle"));
     await User.create([
-      { _id: driverId, name: "Driver", email: "driver-review@parkly.test", role: "DRIVER" },
-      { _id: hostId, name: "Host", email: "host-review@parkly.test", role: "HOST" },
-      { _id: strangerId, name: "Other", email: "other-review@parkly.test", role: "HOST" },
+      { _id: driverId, name: "Driver", email: "driver-review@parkly.test", role: "SEEKER" },
+      { _id: hostId, name: "Host", email: "host-review@parkly.test", role: "PROVIDER" },
+      { _id: strangerId, name: "Other", email: "other-review@parkly.test", role: "PROVIDER" },
     ]);
     const space = await ParkingSpace.create({
       hostId,

@@ -26,8 +26,8 @@ export default function HostListingsScreen() {
     },
   });
   return (
-    <Screen scroll>
-      <Header title="Listings" onBack={() => router.back()} />
+    <Screen scroll tabInset>
+      <Header title="My Spaces" onBack={() => router.back()} />
       <Button label="New listing" onPress={() => router.push("/(app)/host/listing-form" as Href)} />
       {listings.isPending ? <SkeletonBlock /> : null}
       {listings.isError ? <ErrorState message="Listings could not be loaded." onRetry={() => void listings.refetch()} /> : null}

@@ -46,7 +46,7 @@ describe("auth API", () => {
         assert.deepEqual(body, { pendingToken: challenge.pendingToken, otp: "123456" });
         return {
           token: "access-jwt-value-1234567890",
-          user: { id: "abc", name: "Asha", email: "asha@place2park.test", role: "DRIVER", status: "ACTIVE" },
+          user: { id: "abc", name: "Asha", email: "asha@place2park.test", role: "SEEKER", status: "ACTIVE" },
         };
       }
       if (path === "/auth/email-otp/resend") {
@@ -70,7 +70,7 @@ describe("auth API", () => {
   });
 
   it("reads the current user and surfaces invalid credentials", async () => {
-    const api = client(() => ({ user: { id: "abc", name: "Asha", email: "asha@place2park.test", role: "DRIVER", status: "ACTIVE" } }));
+    const api = client(() => ({ user: { id: "abc", name: "Asha", email: "asha@place2park.test", role: "SEEKER", status: "ACTIVE" } }));
     const user = await fetchCurrentUser(api);
     assert.equal(user.id, "abc");
 
@@ -111,7 +111,7 @@ describe("auth API", () => {
         email: "asha@place2park.test",
         password: "Secret123!",
         phone: "+919876543210",
-        role: "DRIVER",
+        role: "SEEKER",
         acceptTerms: true,
         acceptPrivacy: true,
       });
@@ -129,7 +129,7 @@ describe("auth API", () => {
       email: "asha@place2park.test",
       password: "Secret123!",
       phone: "+919876543210",
-      role: "DRIVER",
+      role: "SEEKER",
       acceptTerms: true,
       acceptPrivacy: true,
     });

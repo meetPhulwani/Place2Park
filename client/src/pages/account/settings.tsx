@@ -69,8 +69,7 @@ const GROUPS: { title: string; items: { key: keyof Channel; label: string }[] }[
 
 function roleLabel(role: string) {
   const value = role?.toUpperCase();
-  if (value === "BOTH") return "All-Rounder";
-  if (value === "HOST") return "Keeper";
+  if (value === "PROVIDER" || value === "HOST") return "Provider";
   if (value === "ADMIN") return "Administrator";
   return "Seeker";
 }

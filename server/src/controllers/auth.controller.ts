@@ -30,7 +30,7 @@ export async function signup(req: Request, res: Response) {
     name: string;
     email: string;
     password: string;
-    role: "DRIVER" | "HOST" | "BOTH";
+    role: "SEEKER" | "PROVIDER";
     phone: string;
     acceptTerms?: boolean;
     acceptPrivacy?: boolean;
@@ -118,7 +118,7 @@ export async function googleLogin(req: Request, res: Response) {
 export async function googleRegister(req: Request, res: Response) {
   const { registrationToken, role, acceptTerms, acceptPrivacy } = req.body as {
     registrationToken: string;
-    role: "DRIVER" | "HOST" | "BOTH";
+    role: "SEEKER" | "PROVIDER";
     acceptTerms?: boolean;
     acceptPrivacy?: boolean;
   };
@@ -142,7 +142,12 @@ export async function forgotPassword(req: Request, res: Response) {
         { $set: { resetToken: hashResetToken(token), resetTokenExpires: new Date(Date.now() + 30 * 60000) } }
       );
       try {
-        await deliverPasswordResetLink({ email, token, clientUrl: env.CLIENT_URL });
+        await deliverPasswordResetLink({
+          email,
+          token,
+          clientUrl: env.CLIENT_URL,
+          userName: user.name,
+        });
       } catch {
         throw new ApiError(503, "We couldn't send the reset email. Try again shortly.");
       }

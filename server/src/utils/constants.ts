@@ -1,6 +1,25 @@
 // Application-level enums (DB stores strings; validated at the boundary).
 
-export const ROLES = ["DRIVER", "HOST", "BOTH", "ADMIN"] as const;
+/** Canonical marketplace account roles after migration. */
+export const ACCOUNT_ROLES = ["SEEKER", "PROVIDER", "ADMIN"] as const;
+export type AccountRole = (typeof ACCOUNT_ROLES)[number];
+
+/** Roles accepted at signup / Google registration (never ADMIN). */
+export const SIGNUP_ROLES = ["SEEKER", "PROVIDER"] as const;
+export type SignupRole = (typeof SIGNUP_ROLES)[number];
+
+/**
+ * Legacy account roles still readable until the DB migration runs.
+ * BOTH/ALL_ROUNDER are not supported and must already be zero in production.
+ */
+export const LEGACY_ACCOUNT_ROLES = ["DRIVER", "HOST"] as const;
+export type LegacyAccountRole = (typeof LEGACY_ACCOUNT_ROLES)[number];
+
+/**
+ * Mongoose User.role enum during rollout: canonical + legacy.
+ * Tighten to ACCOUNT_ROLES only after DRIVER/HOST rows are migrated.
+ */
+export const ROLES = [...ACCOUNT_ROLES, ...LEGACY_ACCOUNT_ROLES] as const;
 export type Role = (typeof ROLES)[number];
 
 export const BOOKING_STATUSES = ["PENDING", "CONFIRMED", "ACTIVE", "COMPLETED", "CANCELLED", "EXPIRED"] as const;

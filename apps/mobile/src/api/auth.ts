@@ -3,7 +3,7 @@ import { ApiRequestError } from "./client";
 import { mediaUrl } from "../lib/media-url";
 import type { AuthSession, AuthUser, EmailChallenge, GoogleRegistration, GoogleStart, SignupInput } from "../types/auth";
 
-const ROLES = new Set(["DRIVER", "HOST", "BOTH", "ADMIN"]);
+const ROLES = new Set(["SEEKER", "PROVIDER", "ADMIN", "DRIVER", "HOST"]);
 
 function record(value: unknown, message: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null) throw new ApiRequestError(message, null);

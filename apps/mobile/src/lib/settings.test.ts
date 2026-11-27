@@ -15,7 +15,7 @@ import {
 describe("account settings", () => {
   it("loads website settings and keeps required notices on", () => {
     const settings = parseAccountSettings({
-      role: "HOST",
+      role: "PROVIDER",
       status: "ACTIVE",
       joinedAt: "2026-01-02T00:00:00.000Z",
       hasPassword: true,

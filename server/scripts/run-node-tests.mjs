@@ -34,6 +34,7 @@ const UNIT = [
   "src/services/payments.test.ts",
   "src/services/push.test.ts",
   "src/services/email.test.ts",
+  "src/services/email-templates.test.ts",
   "src/services/google-identity.test.ts",
   "src/services/availability.test.ts",
 ];
@@ -50,6 +51,7 @@ const INTEGRATION = [
   "src/services/refunds-occupancy.test.ts",
   "src/services/auth-security.test.ts",
   "src/services/email-otp.test.ts",
+  "src/services/booking-emails.test.ts",
   "src/services/consent.test.ts",
   "src/services/security-remediation.test.ts",
   "src/services/support.test.ts",

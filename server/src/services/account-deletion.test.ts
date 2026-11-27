@@ -75,9 +75,9 @@ before(async () => {
   passwordHash = await bcrypt.hash(password, 4);
   const hash = passwordHash;
   const [driver, host, other] = await User.create([
-    { name: "Aarav Mehta", email: "driver-delete@parkly.test", role: "DRIVER", passwordHash: hash, phone: "9876543210" },
-    { name: "Host Person", email: "host-delete@parkly.test", role: "HOST", passwordHash: hash },
-    { name: "Other Person", email: "other-delete@parkly.test", role: "DRIVER", passwordHash: hash, phone: "9000000000" },
+    { name: "Aarav Mehta", email: "driver-delete@parkly.test", role: "SEEKER", passwordHash: hash, phone: "9876543210" },
+    { name: "Host Person", email: "host-delete@parkly.test", role: "PROVIDER", passwordHash: hash },
+    { name: "Other Person", email: "other-delete@parkly.test", role: "SEEKER", passwordHash: hash, phone: "9000000000" },
   ]);
   driverId = String(driver._id);
   hostId = String(host._id);
@@ -127,7 +127,7 @@ beforeEach(async () => {
         email: "driver-delete@parkly.test",
         phone: "9876543210",
         status: "ACTIVE",
-        role: "DRIVER",
+        role: "SEEKER",
         tokenVersion: 0,
         passwordHash,
         image: "",
@@ -143,7 +143,7 @@ beforeEach(async () => {
         name: "Host Person",
         email: "host-delete@parkly.test",
         phone: "",
-        role: "HOST",
+        role: "PROVIDER",
         status: "ACTIVE",
         tokenVersion: 0,
         passwordHash,

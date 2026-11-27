@@ -29,6 +29,7 @@ import {
 } from "./payments.js";
 import { markBookingRefunded } from "./payouts.js";
 import { notify } from "./notify.js";
+import { sendPaidBookingEmails } from "./booking-emails.js";
 import { formatDateTime } from "../utils/format.js";
 import { withTimeout } from "../utils/async.js";
 
@@ -327,6 +328,7 @@ export async function confirmBookingPaid(
     `${title}: ${formatDateTime(claimed.start)} – ${formatDateTime(claimed.end)}.`,
     { bookingId }
   );
+  await sendPaidBookingEmails(claimed as Parameters<typeof sendPaidBookingEmails>[0]);
   return claimed;
 }
 
@@ -389,6 +391,7 @@ async function notifyConfirmed(booking: BookingDoc, bookingId: string, send: typ
     `${title}: ${formatDateTime(booking.start)} – ${formatDateTime(booking.end)}.`,
     { bookingId }
   );
+  await sendPaidBookingEmails(booking as Parameters<typeof sendPaidBookingEmails>[0]);
 }
 
 /**

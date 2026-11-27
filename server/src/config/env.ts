@@ -38,9 +38,19 @@ export const env = {
   RAZORPAY_KEY_SECRET: process.env.RAZORPAY_KEY_SECRET ?? "",
   RAZORPAY_WEBHOOK_SECRET: process.env.RAZORPAY_WEBHOOK_SECRET ?? "",
   EMAIL_FROM: unwrapEnvValue(process.env.EMAIL_FROM),
+  /** Preferred Resend sender; falls back to EMAIL_FROM when empty. */
+  RESEND_FROM_EMAIL: unwrapEnvValue(process.env.RESEND_FROM_EMAIL),
   ADMIN_NOTIFICATION_EMAIL: unwrapEnvValue(process.env.ADMIN_NOTIFICATION_EMAIL),
   SMTP_TEST_RECIPIENT: unwrapEnvValue(process.env.SMTP_TEST_RECIPIENT),
   RESEND_API_KEY: unwrapEnvValue(process.env.RESEND_API_KEY),
+  /** Optional overrides for published Resend template ids/aliases. Empty disables that template. */
+  RESEND_TEMPLATE_EMAIL_VERIFICATION: unwrapEnvValue(process.env.RESEND_TEMPLATE_EMAIL_VERIFICATION),
+  RESEND_TEMPLATE_WELCOME: unwrapEnvValue(process.env.RESEND_TEMPLATE_WELCOME),
+  RESEND_TEMPLATE_PASSWORD_RESET: unwrapEnvValue(process.env.RESEND_TEMPLATE_PASSWORD_RESET),
+  RESEND_TEMPLATE_BOOKING_CONFIRMATION_DRIVER: unwrapEnvValue(
+    process.env.RESEND_TEMPLATE_BOOKING_CONFIRMATION_DRIVER
+  ),
+  RESEND_TEMPLATE_NEW_BOOKING_REQUEST_HOST: unwrapEnvValue(process.env.RESEND_TEMPLATE_NEW_BOOKING_REQUEST_HOST),
   SMTP_HOST: unwrapEnvValue(process.env.SMTP_HOST),
   SMTP_PORT: Number(process.env.SMTP_PORT ?? 0),
   SMTP_USER: unwrapEnvValue(process.env.SMTP_USER),

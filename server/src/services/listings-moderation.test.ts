@@ -86,7 +86,7 @@ function listingInput(overrides: Partial<ListingInput> = {}): ListingInput {
 async function createPublishedListing(nodeEnv: string) {
   env.NODE_ENV = nodeEnv;
   const res = jsonRes();
-  await createListing(authed(hostId, "HOST", { body: listingInput() }), res);
+  await createListing(authed(hostId, "PROVIDER", { body: listingInput() }), res);
   env.NODE_ENV = prevNodeEnv;
   const body = res.body as { data: { listing: { id: string; status: string; verified: boolean } } };
   return body.data.listing;
@@ -116,9 +116,9 @@ before(async () => {
   memory = await MongoMemoryServer.create({ instance: { launchTimeout: 120000 } });
   await mongoose.connect(memory.getUri("parkly-moderation-test"));
   const [host, admin, driver] = await User.create([
-    { name: "Host User", email: "host-mod@parkly.test", role: "HOST" },
+    { name: "Host User", email: "host-mod@parkly.test", role: "PROVIDER" },
     { name: "Admin User", email: "admin-mod@parkly.test", role: "ADMIN" },
-    { name: "Driver User", email: "driver-mod@parkly.test", role: "DRIVER" },
+    { name: "Driver User", email: "driver-mod@parkly.test", role: "SEEKER" },
   ]);
   hostId = String(host._id);
   adminId = String(admin._id);
@@ -197,16 +197,16 @@ describe("admin listing moderation", () => {
   it("blocks non-admins in the controller and authorize middleware", async () => {
     const listing = await createPublishedListing("production");
     await assert.rejects(
-      () => moderateListing(authed(hostId, "HOST", { params: { id: listing.id }, body: { action: "approve" } }), jsonRes()),
+      () => moderateListing(authed(hostId, "PROVIDER", { params: { id: listing.id }, body: { action: "approve" } }), jsonRes()),
       (err: unknown) => err instanceof ApiError && err.status === 403
     );
     await assert.rejects(
-      () => moderateListing(authed(driverId, "DRIVER", { params: { id: listing.id }, body: { action: "reject" } }), jsonRes()),
+      () => moderateListing(authed(driverId, "SEEKER", { params: { id: listing.id }, body: { action: "reject" } }), jsonRes()),
       (err: unknown) => err instanceof ApiError && err.status === 403
     );
 
     let hostErr: unknown;
-    authorize("ADMIN")(authed(hostId, "HOST"), jsonRes(), (err) => {
+    authorize("ADMIN")(authed(hostId, "PROVIDER"), jsonRes(), (err) => {
       hostErr = err;
     });
     assert.ok(hostErr instanceof ApiError && hostErr.status === 403);
@@ -231,7 +231,7 @@ describe("public search and booking filters", () => {
     env.NODE_ENV = "production";
     const rejectedRes = jsonRes();
     await createListing(
-      authed(hostId, "HOST", { body: listingInput({ title: "Rejected basement stall Juhu" }) }),
+      authed(hostId, "PROVIDER", { body: listingInput({ title: "Rejected basement stall Juhu" }) }),
       rejectedRes
     );
     env.NODE_ENV = prevNodeEnv;
@@ -240,7 +240,7 @@ describe("public search and booking filters", () => {
 
     env.NODE_ENV = "production";
     await createListing(
-      authed(hostId, "HOST", { body: listingInput({ title: "Still waiting covered stall Juhu" }) }),
+      authed(hostId, "PROVIDER", { body: listingInput({ title: "Still waiting covered stall Juhu" }) }),
       jsonRes()
     );
     env.NODE_ENV = prevNodeEnv;
@@ -268,7 +268,7 @@ describe("host visibility of own listings", () => {
     env.NODE_ENV = "production";
     const rejectedRes = jsonRes();
     await createListing(
-      authed(hostId, "HOST", { body: listingInput({ title: "Rejected host-visible stall" }) }),
+      authed(hostId, "PROVIDER", { body: listingInput({ title: "Rejected host-visible stall" }) }),
       rejectedRes
     );
     env.NODE_ENV = prevNodeEnv;
@@ -276,7 +276,7 @@ describe("host visibility of own listings", () => {
     await moderateListing(authed(adminId, "ADMIN", { params: { id: rejected.id }, body: { action: "reject" } }), jsonRes());
 
     const res = jsonRes();
-    await listHostListings(authed(hostId, "HOST"), res);
+    await listHostListings(authed(hostId, "PROVIDER"), res);
     const listings = (res.body as { data: { listings: { id: string; status: string }[] } }).data.listings;
     const byId = new Map(listings.map((l) => [l.id, l.status]));
     assert.equal(byId.get(pending.id), "PENDING_REVIEW");
