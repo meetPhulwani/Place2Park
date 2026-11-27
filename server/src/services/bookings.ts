@@ -29,7 +29,13 @@ import {
 } from "./payments.js";
 import { markBookingRefunded } from "./payouts.js";
 import { notify } from "./notify.js";
-import { sendPaidBookingEmails } from "./booking-emails.js";
+import {
+  resolveCancelInitiator,
+  sendCancelledBookingEmails,
+  sendPaidBookingEmails,
+  sendPaymentStatusEmail,
+} from "./booking-emails.js";
+import type { OutboundMailDeps } from "./email.js";
 import { formatDateTime } from "../utils/format.js";
 import { withTimeout } from "../utils/async.js";
 
@@ -199,6 +205,8 @@ export async function createBooking(input: CreateBookingInput) {
 
 export interface ConfirmBookingPaidDeps {
   notify?: typeof notify;
+  /** Optional mail deps for tests (mock Resend fetch). Production uses defaults. */
+  mail?: OutboundMailDeps;
 }
 
 export interface CaptureSettlementDeps extends ConfirmBookingPaidDeps {
@@ -328,7 +336,21 @@ export async function confirmBookingPaid(
     `${title}: ${formatDateTime(claimed.start)} – ${formatDateTime(claimed.end)}.`,
     { bookingId }
   );
-  await sendPaidBookingEmails(claimed as Parameters<typeof sendPaidBookingEmails>[0]);
+  const mail = deps.mail ?? {};
+  await sendPaidBookingEmails(claimed as Parameters<typeof sendPaidBookingEmails>[0], mail);
+  void sendPaymentStatusEmail(
+    {
+      booking: claimed as Parameters<typeof sendPaymentStatusEmail>[0]["booking"],
+      paymentStatus: "Successful",
+      amountPaise: claimed.totalAmount,
+      paymentDate: new Date(),
+      paymentReference: paymentId || "—",
+      paymentMessage: "Your payment was verified successfully.",
+      statusKey: "PAID",
+      paymentId,
+    },
+    mail
+  );
   return claimed;
 }
 
@@ -391,7 +413,19 @@ async function notifyConfirmed(booking: BookingDoc, bookingId: string, send: typ
     `${title}: ${formatDateTime(booking.start)} – ${formatDateTime(booking.end)}.`,
     { bookingId }
   );
+  // Late-confirm path has no mail deps on the notify helper signature; use process defaults.
   await sendPaidBookingEmails(booking as Parameters<typeof sendPaidBookingEmails>[0]);
+  const paid = await Payment.findOne({ bookingId: booking._id }).select("paymentId");
+  void sendPaymentStatusEmail({
+    booking: booking as Parameters<typeof sendPaymentStatusEmail>[0]["booking"],
+    paymentStatus: "Successful",
+    amountPaise: booking.totalAmount,
+    paymentDate: new Date(),
+    paymentReference: String(paid?.paymentId || ""),
+    paymentMessage: "Your payment was verified successfully.",
+    statusKey: "PAID",
+    paymentId: paid?.paymentId,
+  });
 }
 
 /**
@@ -556,13 +590,34 @@ export async function releaseExpiredPaymentHold(bookingId: string, deps: Capture
 }
 
 /** Marks the payment failed. Booking stays PENDING so the driver can retry before the hold expires. */
-export async function failBookingPayment(bookingId: string) {
+export async function failBookingPayment(bookingId: string, deps: { mail?: OutboundMailDeps } = {}) {
   const booking = await Booking.findById(bookingId);
   if (!booking) throw new ApiError(404, "Booking not found.");
-  await Payment.updateOne(
-    { bookingId: booking._id, status: { $in: ["CREATED", "FAILED"] } },
-    { $set: { status: "FAILED" } }
+  const updated = await Payment.findOneAndUpdate(
+    { bookingId: booking._id, status: "CREATED" },
+    { $set: { status: "FAILED" } },
+    { new: true }
   );
+  if (updated) {
+    void sendPaymentStatusEmail(
+      {
+        booking: booking as Parameters<typeof sendPaymentStatusEmail>[0]["booking"],
+        paymentStatus: "Failed",
+        amountPaise: updated.amount ?? booking.totalAmount,
+        paymentDate: new Date(),
+        paymentReference: String(updated.paymentId || updated.orderId || "—"),
+        paymentMessage: "Your payment could not be completed. You can try again before the reservation expires.",
+        statusKey: "FAILED",
+        paymentId: updated.paymentId || updated.orderId,
+      },
+      deps.mail ?? {}
+    );
+  } else {
+    await Payment.updateOne(
+      { bookingId: booking._id, status: { $in: ["CREATED", "FAILED"] } },
+      { $set: { status: "FAILED" } }
+    );
+  }
   return booking;
 }
 
@@ -762,9 +817,23 @@ export async function cancelBooking(
   });
   const booking = await Booking.findById(bookingId).populate<{ spaceId: { title: string } }>("spaceId", "title");
   if (!booking) throw new ApiError(404, "Booking not found.");
+  // Provider-initiated cancel is not exposed on public APIs yet; admin + seeker only.
   if (!isAdmin && String(booking.userId) !== byUserId) throw new ApiError(403, "Not your booking.");
 
   const send = deps.notify ?? notify;
+  const initiator = resolveCancelInitiator({
+    byUserId,
+    isAdmin,
+    driverId: booking.userId,
+    hostId: booking.hostId,
+  });
+  const cancelReason =
+    initiator === "admin"
+      ? "Cancelled by Place2Park support"
+      : initiator === "provider"
+        ? "Cancelled by the parking host"
+        : "Cancelled by the driver";
+
   if (booking.status === "CANCELLED") {
     const settled = await settlePaidRefund(booking, deps);
     if (settled.refunded) return { booking, ...settled };
@@ -780,7 +849,7 @@ export async function cancelBooking(
       _id: booking._id,
       $or: [{ status: "PENDING" }, { status: "CONFIRMED", start: { $gt: new Date() } }],
     },
-    { $set: { status: "CANCELLED", cancelledAt: new Date() } },
+    { $set: { status: "CANCELLED", cancelledAt: new Date(), cancelReason } },
     { new: true }
   );
   if (!claimed) {
@@ -799,14 +868,22 @@ export async function cancelBooking(
   }
 
   const title = (booking.spaceId as unknown as { title: string }).title;
+  const emailSource = {
+    ...(claimed.toObject?.() ?? claimed),
+    spaceId: booking.spaceId,
+    cancelReason,
+  } as Parameters<typeof sendCancelledBookingEmails>[0];
+
   void Promise.all([
     send(
       String(booking.userId),
       "BOOKING_CANCELLED",
       "Booking cancelled",
-      settled.refunded
-        ? "Your booking was cancelled. A refund has been requested; it can take a few days to appear."
-        : "Your booking was cancelled.",
+      settled.refundStatus === "PROCESSED"
+        ? "Your booking was cancelled. Your refund has been completed."
+        : settled.refunded
+          ? "Your booking was cancelled. A refund has been requested; it can take a few days to appear."
+          : "Your booking was cancelled.",
       { bookingId }
     ),
     send(
@@ -816,9 +893,38 @@ export async function cancelBooking(
       `${title}: the ${formatDateTime(booking.start)} booking was cancelled.`,
       { bookingId }
     ),
+    sendCancelledBookingEmails(
+      emailSource,
+      {
+        initiator,
+        refundStatus: settled.refundStatus,
+      },
+      deps.mail ?? {}
+    ),
   ]).catch((err) => {
     console.error("[cancel] notify failed", err instanceof Error ? err.message : err);
   });
+
+  if (settled.refundStatus === "PENDING" || settled.refundStatus === "PROCESSED") {
+    const payment = await Payment.findOne({ bookingId: claimed._id });
+    void sendPaymentStatusEmail(
+      {
+        booking: emailSource,
+        paymentStatus: settled.refundStatus === "PROCESSED" ? "Refunded" : "Refund pending",
+        amountPaise: payment?.refundAmount ?? payment?.amount ?? claimed.totalAmount,
+        paymentDate: new Date(),
+        paymentReference: String(payment?.refundId || payment?.paymentId || "—"),
+        paymentMessage:
+          settled.refundStatus === "PROCESSED"
+            ? "Your refund was confirmed by the payment provider."
+            : "A refund was requested. It is not complete until the payment provider confirms it.",
+        statusKey: settled.refundStatus === "PROCESSED" ? "REFUNDED" : "REFUND_PENDING",
+        paymentId: payment?.paymentId || payment?.refundId,
+      },
+      deps.mail ?? {}
+    );
+  }
+
   console.info("[cancel] done", { bookingId, refunded: settled.refunded, refundStatus: settled.refundStatus });
   return { booking: claimed, ...settled };
 }

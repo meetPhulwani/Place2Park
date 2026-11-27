@@ -52,6 +52,7 @@ const INTEGRATION = [
   "src/services/auth-security.test.ts",
   "src/services/email-otp.test.ts",
   "src/services/booking-emails.test.ts",
+  "src/services/payment-status-emails.test.ts",
   "src/services/consent.test.ts",
   "src/services/security-remediation.test.ts",
   "src/services/support.test.ts",

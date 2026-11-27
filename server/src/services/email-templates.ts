@@ -9,6 +9,9 @@
  *   password-reset
  *   booking-confirmation-driver
  *   new-booking-request-host
+ *   booking-cancelled
+ *   booking-reminder
+ *   payment-status-update
  *
  * Override any reference with RESEND_TEMPLATE_* env vars. Missing/empty overrides
  * disable that template (send fails — no silent HTML/text fallback on the Resend path).
@@ -29,6 +32,9 @@ export const DEFAULT_RESEND_TEMPLATES = {
   passwordReset: "password-reset",
   bookingConfirmationDriver: "booking-confirmation-driver",
   newBookingRequestHost: "new-booking-request-host",
+  bookingCancelled: "booking-cancelled",
+  bookingReminder: "booking-reminder",
+  paymentStatusUpdate: "payment-status-update",
 } as const;
 
 export type ResendTemplateKey = keyof typeof DEFAULT_RESEND_TEMPLATES;
@@ -54,6 +60,9 @@ type TemplateCfg = SmtpAuthConfig & {
   RESEND_TEMPLATE_PASSWORD_RESET?: string;
   RESEND_TEMPLATE_BOOKING_CONFIRMATION_DRIVER?: string;
   RESEND_TEMPLATE_NEW_BOOKING_REQUEST_HOST?: string;
+  RESEND_TEMPLATE_BOOKING_CANCELLED?: string;
+  RESEND_TEMPLATE_BOOKING_REMINDER?: string;
+  RESEND_TEMPLATE_PAYMENT_STATUS_UPDATE?: string;
 };
 
 const TEMPLATE_ENV_KEYS: Record<ResendTemplateKey, keyof TemplateCfg> = {
@@ -62,6 +71,9 @@ const TEMPLATE_ENV_KEYS: Record<ResendTemplateKey, keyof TemplateCfg> = {
   passwordReset: "RESEND_TEMPLATE_PASSWORD_RESET",
   bookingConfirmationDriver: "RESEND_TEMPLATE_BOOKING_CONFIRMATION_DRIVER",
   newBookingRequestHost: "RESEND_TEMPLATE_NEW_BOOKING_REQUEST_HOST",
+  bookingCancelled: "RESEND_TEMPLATE_BOOKING_CANCELLED",
+  bookingReminder: "RESEND_TEMPLATE_BOOKING_REMINDER",
+  paymentStatusUpdate: "RESEND_TEMPLATE_PAYMENT_STATUS_UPDATE",
 };
 
 /**
@@ -276,6 +288,126 @@ export async function sendHostBookingRequest(
         START_TIME: requireNonEmpty("START_TIME", input.startTime),
         END_TIME: requireNonEmpty("END_TIME", input.endTime),
         HOST_EARNINGS: requireNonEmpty("HOST_EARNINGS", input.hostEarnings),
+      },
+    },
+    { ...deps, requestId }
+  );
+}
+
+export async function sendBookingCancelledEmail(
+  input: {
+    to: string;
+    userName: string;
+    bookingReference: string;
+    parkingLocation: string;
+    bookingDate: string;
+    startTime: string;
+    endTime: string;
+    cancellationReason: string;
+    refundStatus: string;
+    bookingId?: string;
+    recipientRole?: "driver" | "host";
+  },
+  deps: OutboundMailDeps = {}
+): Promise<TemplateSendResult> {
+  const cfg = deps.cfg ?? env;
+  if (!isResendConfigured(cfg) && !deps.send) {
+    return { provider: "none", providerStatus: null, templateId: "", skipped: true, reason: "resend_not_configured" };
+  }
+  const role = input.recipientRole ?? "driver";
+  const requestId =
+    deps.requestId ??
+    (input.bookingId ? `booking-cancelled/${input.bookingId}/${role}` : undefined);
+  return sendTemplated(
+    "bookingCancelled",
+    {
+      to: input.to,
+      variables: {
+        USER_NAME: requireNonEmpty("USER_NAME", input.userName),
+        BOOKING_REFERENCE: requireNonEmpty("BOOKING_REFERENCE", input.bookingReference),
+        PARKING_LOCATION: requireNonEmpty("PARKING_LOCATION", input.parkingLocation),
+        BOOKING_DATE: requireNonEmpty("BOOKING_DATE", input.bookingDate),
+        START_TIME: requireNonEmpty("START_TIME", input.startTime),
+        END_TIME: requireNonEmpty("END_TIME", input.endTime),
+        CANCELLATION_REASON: requireNonEmpty("CANCELLATION_REASON", input.cancellationReason),
+        REFUND_STATUS: requireNonEmpty("REFUND_STATUS", input.refundStatus),
+      },
+    },
+    { ...deps, requestId }
+  );
+}
+
+export async function sendBookingReminderEmail(
+  input: {
+    to: string;
+    userName: string;
+    bookingReference: string;
+    parkingLocation: string;
+    bookingDate: string;
+    startTime: string;
+    endTime: string;
+    vehicleDetails: string;
+    bookingId?: string;
+  },
+  deps: OutboundMailDeps = {}
+): Promise<TemplateSendResult> {
+  const cfg = deps.cfg ?? env;
+  if (!isResendConfigured(cfg) && !deps.send) {
+    return { provider: "none", providerStatus: null, templateId: "", skipped: true, reason: "resend_not_configured" };
+  }
+  const requestId = deps.requestId ?? (input.bookingId ? `booking-reminder/${input.bookingId}` : undefined);
+  return sendTemplated(
+    "bookingReminder",
+    {
+      to: input.to,
+      variables: {
+        USER_NAME: requireNonEmpty("USER_NAME", input.userName),
+        BOOKING_REFERENCE: requireNonEmpty("BOOKING_REFERENCE", input.bookingReference),
+        PARKING_LOCATION: requireNonEmpty("PARKING_LOCATION", input.parkingLocation),
+        BOOKING_DATE: requireNonEmpty("BOOKING_DATE", input.bookingDate),
+        START_TIME: requireNonEmpty("START_TIME", input.startTime),
+        END_TIME: requireNonEmpty("END_TIME", input.endTime),
+        VEHICLE_DETAILS: requireNonEmpty("VEHICLE_DETAILS", input.vehicleDetails),
+      },
+    },
+    { ...deps, requestId }
+  );
+}
+
+export async function sendPaymentStatusUpdateEmail(
+  input: {
+    to: string;
+    userName: string;
+    bookingReference: string;
+    paymentStatus: string;
+    amount: string;
+    paymentDate: string;
+    paymentReference: string;
+    paymentMessage: string;
+    /** Stable key segment: payment doc id or booking id + status label. */
+    idempotencyKey?: string;
+  },
+  deps: OutboundMailDeps = {}
+): Promise<TemplateSendResult> {
+  const cfg = deps.cfg ?? env;
+  if (!isResendConfigured(cfg) && !deps.send) {
+    return { provider: "none", providerStatus: null, templateId: "", skipped: true, reason: "resend_not_configured" };
+  }
+  const requestId =
+    deps.requestId ??
+    (input.idempotencyKey ? `payment-status-update/${input.idempotencyKey}` : undefined);
+  return sendTemplated(
+    "paymentStatusUpdate",
+    {
+      to: input.to,
+      variables: {
+        USER_NAME: requireNonEmpty("USER_NAME", input.userName),
+        BOOKING_REFERENCE: requireNonEmpty("BOOKING_REFERENCE", input.bookingReference),
+        PAYMENT_STATUS: requireNonEmpty("PAYMENT_STATUS", input.paymentStatus),
+        AMOUNT: requireNonEmpty("AMOUNT", input.amount),
+        PAYMENT_DATE: requireNonEmpty("PAYMENT_DATE", input.paymentDate),
+        PAYMENT_REFERENCE: requireNonEmpty("PAYMENT_REFERENCE", input.paymentReference),
+        PAYMENT_MESSAGE: requireNonEmpty("PAYMENT_MESSAGE", input.paymentMessage),
       },
     },
     { ...deps, requestId }

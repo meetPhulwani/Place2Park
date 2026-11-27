@@ -2,10 +2,11 @@ import assert from "node:assert/strict";
 import { after, before, beforeEach, describe, it } from "node:test";
 import mongoose from "mongoose";
 import { MongoMemoryServer } from "mongodb-memory-server";
-import { Booking, Payment, ParkingSpace } from "../models/index.js";
+import { Booking, Payment, ParkingSpace, User } from "../models/index.js";
 import { ApiError } from "../middleware/error.js";
 import { cancelBooking } from "./bookings.js";
 import { applyRefundEvent } from "./payments.js";
+import { formatRefundStatusForEmail } from "./booking-emails.js";
 
 const ownerId = new mongoose.Types.ObjectId();
 const otherId = new mongoose.Types.ObjectId();
@@ -96,6 +97,7 @@ describe("cancelBooking Razorpay refunds", () => {
   beforeEach(async () => {
     await Booking.deleteMany({});
     await Payment.deleteMany({});
+    await User.deleteMany({});
   });
 
   it("refunds an eligible paid booking through Razorpay using the Mongo amount", async () => {
@@ -327,6 +329,147 @@ describe("cancelBooking Razorpay refunds", () => {
     assert.equal(after?.status, "REFUNDED");
     assert.equal(after?.refundStatus, "PROCESSED");
     assert.ok(after?.refundProcessedAt instanceof Date);
+    assert.equal((await Booking.findById(booking._id))?.refunded, true);
+  });
+
+  it("sends booking-cancelled templates after seeker cancel and keeps pending refund wording", async () => {
+    await User.create({
+      _id: ownerId,
+      name: "Seeker",
+      email: "seeker.cancel@place2park.app",
+      passwordHash: "x",
+      role: "SEEKER",
+      phone: "+919811100001",
+    });
+    await User.create({
+      _id: hostId,
+      name: "Host",
+      email: "host.cancel@place2park.app",
+      passwordHash: "x",
+      role: "PROVIDER",
+      phone: "+919811100002",
+    });
+    const booking = await seedBooking({ status: "CONFIRMED", start: hoursFromNow(3), paid: true });
+    const posted: unknown[] = [];
+    const keys: string[] = [];
+    const result = await cancelBooking(String(booking._id), String(ownerId), false, {
+      notify: async () => undefined,
+      refundPayment: async () => ({ refundId: "rfnd_mail", processed: false }),
+      mail: {
+        cfg: {
+          SMTP_HOST: "",
+          SMTP_PORT: 0,
+          SMTP_USER: "",
+          SMTP_PASS: "",
+          RESEND_API_KEY: "re_test_secret_should_never_appear",
+          EMAIL_FROM: "Place2Park <hello@place2park.app>",
+        },
+        isProd: true,
+        fetch: async (_url, init) => {
+          keys.push(String(new Headers(init.headers).get("Idempotency-Key")));
+          posted.push(JSON.parse(String(init.body)));
+          return { ok: true, status: 200, json: async () => ({ id: `msg_${posted.length}` }) } as Response;
+        },
+      },
+    });
+    assert.equal(result.refundStatus, "PENDING");
+    assert.equal((await Booking.findById(booking._id))?.cancelReason, "Cancelled by the driver");
+    // cancel template x2 + payment-status refund-pending
+    assert.ok(posted.length >= 2);
+    const blob = JSON.stringify(posted);
+    assert.match(blob, /booking-cancelled/);
+    assert.match(blob, /payment-status-update/);
+    assert.match(blob, /awaiting payment provider|not complete until/i);
+    assert.doesNotMatch(blob, /Refund completed/);
+    assert.equal(formatRefundStatusForEmail("PENDING").includes("completed"), false);
+    assert.ok(keys.some((k) => k.startsWith(`booking-cancelled/${booking._id}/`)));
+  });
+
+  it("does not re-send cancel templates on duplicate cancel that only settles refund", async () => {
+    await User.create({
+      _id: ownerId,
+      name: "Seeker",
+      email: "seeker.dup@place2park.app",
+      passwordHash: "x",
+      role: "SEEKER",
+      phone: "+919811100003",
+    });
+    await User.create({
+      _id: hostId,
+      name: "Host",
+      email: "host.dup@place2park.app",
+      passwordHash: "x",
+      role: "PROVIDER",
+      phone: "+919811100004",
+    });
+    const booking = await seedBooking({
+      status: "CANCELLED",
+      start: hoursFromNow(3),
+      paid: true,
+      refundStatus: "PENDING",
+      refundId: "",
+    });
+    let calls = 0;
+    await cancelBooking(String(booking._id), String(ownerId), false, {
+      notify: async () => undefined,
+      refundPayment: async () => ({ refundId: "rfnd_dup", processed: true }),
+      listRefunds: async () => [],
+      mail: {
+        cfg: {
+          SMTP_HOST: "",
+          SMTP_PORT: 0,
+          SMTP_USER: "",
+          SMTP_PASS: "",
+          RESEND_API_KEY: "re_test_secret_should_never_appear",
+          EMAIL_FROM: "Place2Park <hello@place2park.app>",
+        },
+        isProd: true,
+        fetch: async () => {
+          calls += 1;
+          return { ok: true, status: 200, json: async () => ({ id: "nope" }) } as Response;
+        },
+      },
+    });
+    assert.equal(calls, 0);
+  });
+
+  it("sends refunded payment-status-update once for refund.processed webhook retries", async () => {
+    await User.create({
+      _id: ownerId,
+      name: "Seeker",
+      email: "seeker.rfnd@place2park.app",
+      passwordHash: "x",
+      role: "SEEKER",
+      phone: "+919811100005",
+    });
+    const booking = await seedBooking({
+      status: "CANCELLED",
+      start: hoursFromNow(3),
+      paid: true,
+      refundStatus: "PENDING",
+      refundId: "rfnd_hook",
+    });
+    const posted: unknown[] = [];
+    const mail = {
+      cfg: {
+        SMTP_HOST: "",
+        SMTP_PORT: 0,
+        SMTP_USER: "",
+        SMTP_PASS: "",
+        RESEND_API_KEY: "re_test_secret_should_never_appear",
+        EMAIL_FROM: "Place2Park <hello@place2park.app>",
+      },
+      isProd: true,
+      fetch: async (_url: string, init: RequestInit) => {
+        posted.push(JSON.parse(String(init.body)));
+        return { ok: true, status: 200, json: async () => ({ id: `msg_${posted.length}` }) } as Response;
+      },
+    };
+    await applyRefundEvent({ event: "refund.processed", refundId: "rfnd_hook", paymentId: "pay_test_1" }, { mail });
+    await applyRefundEvent({ event: "refund.processed", refundId: "rfnd_hook", paymentId: "pay_test_1" }, { mail });
+    assert.equal(posted.length, 1);
+    assert.match(JSON.stringify(posted), /payment-status-update/);
+    assert.match(JSON.stringify(posted), /confirmed by the payment provider/i);
     assert.equal((await Booking.findById(booking._id))?.refunded, true);
   });
 });

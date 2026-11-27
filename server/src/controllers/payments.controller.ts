@@ -170,7 +170,7 @@ export async function webhook(req: Request, res: Response, deps: PaymentRequestD
           await settleCapturedPayment(String(payment.bookingId), entity.id, undefined, settlementDeps(deps));
         }
       } else if (event.event === "payment.failed" && payment.status !== "PAID" && payment.status !== "REFUNDED")
-        await failBookingPayment(String(payment.bookingId));
+        await failBookingPayment(String(payment.bookingId), { mail: settlementDeps(deps).mail });
     }
   }
   res.json({ success: true });

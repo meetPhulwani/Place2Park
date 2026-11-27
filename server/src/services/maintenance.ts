@@ -1,4 +1,5 @@
 import { expireStalePendingBookings } from "./availability.js";
+import { runBookingReminderSweep } from "./booking-emails.js";
 import { sweepUnattachedUploads } from "./media.js";
 import { reconcileExpiredPaymentHolds, type CancelOrderFn } from "./payments.js";
 
@@ -17,6 +18,10 @@ export function startBackgroundMaintenance() {
     });
     sweepUnattachedUploads().catch((err) => {
       console.error("[maintenance] upload cleanup failed", err instanceof Error ? err.name : "Error");
+    });
+    // Minimal reminder scheduler: reuse the 5-minute maintenance tick (no new queue deps).
+    runBookingReminderSweep().catch((err) => {
+      console.error("[maintenance] booking reminder sweep failed", err instanceof Error ? err.name : "Error");
     });
   }, HOLD_MAINTENANCE_INTERVAL_MS);
   timer.unref();

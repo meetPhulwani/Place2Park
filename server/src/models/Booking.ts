@@ -28,6 +28,8 @@ const bookingSchema = new Schema(
 
     cancelledAt: { type: Date },
     cancelReason: { type: String, default: "" },
+    /** Set when the booking-reminder Resend template was accepted (dedupe across sweeps). */
+    reminderEmailSentAt: { type: Date },
     refunded: { type: Boolean, default: false },
     payoutId: { type: Schema.Types.ObjectId, ref: "HostPayout", index: true, sparse: true },
   },

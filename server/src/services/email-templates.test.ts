@@ -3,10 +3,13 @@ import { describe, it } from "node:test";
 import {
   DEFAULT_RESEND_TEMPLATES,
   resolveResendTemplateId,
+  sendBookingCancelledEmail,
+  sendBookingReminderEmail,
   sendDriverBookingConfirmation,
   sendEmailVerification,
   sendHostBookingRequest,
   sendPasswordResetEmail,
+  sendPaymentStatusUpdateEmail,
   sendWelcomeEmail,
 } from "./email-templates.js";
 import { RESEND_EMAILS_URL, type SmtpAuthConfig } from "./email.js";
@@ -37,6 +40,9 @@ describe("Resend template registry", () => {
     assert.equal(resolveResendTemplateId("passwordReset", bare), "password-reset");
     assert.equal(resolveResendTemplateId("bookingConfirmationDriver", bare), "booking-confirmation-driver");
     assert.equal(resolveResendTemplateId("newBookingRequestHost", bare), "new-booking-request-host");
+    assert.equal(resolveResendTemplateId("bookingCancelled", bare), "booking-cancelled");
+    assert.equal(resolveResendTemplateId("bookingReminder", bare), "booking-reminder");
+    assert.equal(resolveResendTemplateId("paymentStatusUpdate", bare), "payment-status-update");
   });
 
   it("allows env overrides and treats an explicit empty override as disabled", () => {
@@ -256,6 +262,89 @@ describe("welcome / password-reset / booking templates", () => {
     assert.equal(host.template.id, "new-booking-request-host");
     assert.equal(host.template.variables.HOST_EARNINGS, "₹450");
     assert.doesNotMatch(JSON.stringify(posted), /accessCode|ACCESS_CODE|gate.?code/i);
+  });
+
+  it("sends booking-cancelled / booking-reminder / payment-status-update with exact variables", async () => {
+    const posted: { id: string; variables: Record<string, string> }[] = [];
+    const keys: string[] = [];
+    const capture = async (_url: string, init: RequestInit) => {
+      keys.push(String(new Headers(init.headers).get("Idempotency-Key")));
+      posted.push(JSON.parse(String(init.body)).template);
+      return jsonResponse(200, { id: `msg_${posted.length}` });
+    };
+    await sendBookingCancelledEmail(
+      {
+        to: "driver@place2park.app",
+        userName: "Driver",
+        bookingReference: "P2P-9",
+        parkingLocation: "Bandra",
+        bookingDate: "Sat, 28 Nov 2026",
+        startTime: "3:00 pm",
+        endTime: "5:00 pm",
+        cancellationReason: "You cancelled this booking",
+        refundStatus: "Refund requested — awaiting payment provider confirmation",
+        bookingId: "bk-cancel",
+        recipientRole: "driver",
+      },
+      { cfg: resendCfg, isProd: true, fetch: capture }
+    );
+    await sendBookingReminderEmail(
+      {
+        to: "driver@place2park.app",
+        userName: "Driver",
+        bookingReference: "P2P-9",
+        parkingLocation: "Bandra",
+        bookingDate: "Sat, 28 Nov 2026",
+        startTime: "3:00 pm",
+        endTime: "5:00 pm",
+        vehicleDetails: "CAR · MH01AA1111",
+        bookingId: "bk-remind",
+      },
+      { cfg: resendCfg, isProd: true, fetch: capture }
+    );
+    await sendPaymentStatusUpdateEmail(
+      {
+        to: "driver@place2park.app",
+        userName: "Driver",
+        bookingReference: "P2P-9",
+        paymentStatus: "Successful",
+        amount: "₹525",
+        paymentDate: "Sat, 28 Nov 2026, 2:00 pm",
+        paymentReference: "pay_abc",
+        paymentMessage: "Your payment was verified successfully.",
+        idempotencyKey: "pay_abc/PAID",
+      },
+      { cfg: resendCfg, isProd: true, fetch: capture }
+    );
+    assert.equal(posted[0]?.id, "booking-cancelled");
+    assert.deepEqual(Object.keys(posted[0]?.variables ?? {}).sort(), [
+      "BOOKING_DATE",
+      "BOOKING_REFERENCE",
+      "CANCELLATION_REASON",
+      "END_TIME",
+      "PARKING_LOCATION",
+      "REFUND_STATUS",
+      "START_TIME",
+      "USER_NAME",
+    ]);
+    assert.equal(posted[1]?.id, "booking-reminder");
+    assert.equal(posted[1]?.variables.VEHICLE_DETAILS, "CAR · MH01AA1111");
+    assert.doesNotMatch(JSON.stringify(posted[1]), /accessCode|ACCESS_CODE/i);
+    assert.equal(posted[2]?.id, "payment-status-update");
+    assert.deepEqual(Object.keys(posted[2]?.variables ?? {}).sort(), [
+      "AMOUNT",
+      "BOOKING_REFERENCE",
+      "PAYMENT_DATE",
+      "PAYMENT_MESSAGE",
+      "PAYMENT_REFERENCE",
+      "PAYMENT_STATUS",
+      "USER_NAME",
+    ]);
+    assert.deepEqual(keys, [
+      "booking-cancelled/bk-cancel/driver",
+      "booking-reminder/bk-remind",
+      "payment-status-update/pay_abc/PAID",
+    ]);
   });
 
   it("prefers RESEND_FROM_EMAIL when sending templates", async () => {

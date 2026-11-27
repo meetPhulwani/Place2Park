@@ -6,6 +6,8 @@ import { ApiError } from "../middleware/error.js";
 import { Booking, Payment } from "../models/index.js";
 import { expireStalePendingBookings } from "./availability.js";
 import { applyRouteTransferEvent, markBookingRefunded } from "./payouts.js";
+import { sendPaymentStatusEmail } from "./booking-emails.js";
+import type { OutboundMailDeps } from "./email.js";
 import { withTimeout } from "../utils/async.js";
 import { retryOperation } from "../utils/retry.js";
 import { e2eHooksEnabled } from "../testing/e2e-gate.js";
@@ -453,8 +455,12 @@ export async function reconcileExpiredPaymentHolds(
   }
 }
 
-export async function applyRefundEvent(input: { event?: string; refundId?: string; paymentId?: string }) {
+export async function applyRefundEvent(
+  input: { event?: string; refundId?: string; paymentId?: string },
+  deps: { mail?: OutboundMailDeps } = {}
+) {
   const event = input.event ?? "";
+  const mail = deps.mail ?? {};
   if (!input.refundId && !input.paymentId) return;
   if (event === "refund.processed") {
     const payment = await Payment.findOne({
@@ -464,6 +470,7 @@ export async function applyRefundEvent(input: { event?: string; refundId?: strin
       ],
     });
     if (!payment) return;
+    const wasAlreadyRefunded = payment.status === "REFUNDED" && payment.refundStatus === "PROCESSED";
     if (payment.status !== "REFUNDED") {
       payment.status = "REFUNDED";
       payment.refundStatus = "PROCESSED";
@@ -473,18 +480,56 @@ export async function applyRefundEvent(input: { event?: string; refundId?: strin
       await payment.save();
     }
     await markBookingRefunded(payment.bookingId);
+    if (!wasAlreadyRefunded) {
+      const booking = await Booking.findById(payment.bookingId);
+      if (booking) {
+        void sendPaymentStatusEmail(
+          {
+            booking: booking as Parameters<typeof sendPaymentStatusEmail>[0]["booking"],
+            paymentStatus: "Refunded",
+            amountPaise: payment.refundAmount ?? payment.amount,
+            paymentDate: payment.refundProcessedAt ?? new Date(),
+            paymentReference: String(payment.refundId || payment.paymentId || "—"),
+            paymentMessage: "Your refund was confirmed by the payment provider.",
+            statusKey: "REFUNDED",
+            paymentId: payment.paymentId || payment.refundId,
+          },
+          mail
+        );
+      }
+    }
     return;
   }
   if (event === "refund.failed" && (input.refundId || input.paymentId)) {
-    await Payment.updateOne(
+    const failed = await Payment.findOneAndUpdate(
       {
         status: { $ne: "REFUNDED" },
         $or: [
           ...(input.refundId ? [{ refundId: input.refundId }] : []),
           ...(input.paymentId ? [{ paymentId: input.paymentId }] : []),
         ],
+        refundStatus: { $ne: "FAILED" },
       },
-      { $set: { refundStatus: "FAILED", refundFailedAt: new Date() } }
+      { $set: { refundStatus: "FAILED", refundFailedAt: new Date() } },
+      { new: true }
     );
+    if (failed) {
+      const booking = await Booking.findById(failed.bookingId);
+      if (booking) {
+        void sendPaymentStatusEmail(
+          {
+            booking: booking as Parameters<typeof sendPaymentStatusEmail>[0]["booking"],
+            paymentStatus: "Refund failed",
+            amountPaise: failed.refundAmount ?? failed.amount,
+            paymentDate: new Date(),
+            paymentReference: String(failed.refundId || failed.paymentId || "—"),
+            paymentMessage: "The payment provider could not complete the refund. Contact support if this persists.",
+            statusKey: "REFUND_FAILED",
+            paymentId: failed.paymentId || failed.refundId,
+          },
+          mail
+        );
+      }
+    }
   }
 }
