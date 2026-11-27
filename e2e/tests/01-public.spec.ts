@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { acceptSignupConsent } from "./support";
 
 test("opens Place2Park and shows the search fields", async ({ page }) => {
   await page.goto("/");
@@ -21,7 +22,11 @@ test("rejects a weak signup password before creating an account", async ({ page 
   await page.getByLabel("Password", { exact: true }).fill("short");
   await page.getByLabel("Re-enter password").fill("short");
   await page.getByRole("button", { name: "Create account" }).click();
-  await expect(page.getByRole("alert")).toHaveText(/one uppercase letter, one number, and one special character/i);
+  await expect(
+    page.getByRole("alert").filter({ hasText: /one uppercase letter, one number, and one special character/i })
+  ).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: /Accept the Terms & Conditions/i })).toBeVisible();
+  await expect(page.getByRole("alert").filter({ hasText: /Acknowledge the Privacy Policy/i })).toBeVisible();
   await expect(page).toHaveURL(/\/signup\/account/);
 });
 
@@ -34,6 +39,7 @@ test("does not open a session when email delivery is unavailable", async ({ page
   await page.getByLabel("Contact number").fill("9876543210");
   await page.getByLabel("Password", { exact: true }).fill("E2eTest1!aaaa");
   await page.getByLabel("Re-enter password").fill("E2eTest1!aaaa");
+  await acceptSignupConsent(page);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).not.toHaveURL(/\/dashboard/);
   const token = await page.evaluate(() => localStorage.getItem("parkly_token"));

@@ -1,5 +1,5 @@
 import { expect, test, type APIRequestContext, type Page } from "@playwright/test";
-import { API_ORIGIN, HOOK_HEADERS } from "./support";
+import { acceptSignupConsent, API_ORIGIN, HOOK_HEADERS } from "./support";
 
 const PASSWORD = "E2eSignup1!ok";
 
@@ -30,6 +30,7 @@ async function startSignup(page: Page, email: string, phone: string) {
   await page.getByLabel("Contact number").fill(phone);
   await page.getByLabel("Password", { exact: true }).fill(PASSWORD);
   await page.getByLabel("Re-enter password").fill(PASSWORD);
+  await acceptSignupConsent(page);
   await page.getByRole("button", { name: "Create account" }).click();
   await expect(page).toHaveURL(/\/signup\/verify-email/);
   await expect(page.getByLabel("Verification code")).toBeVisible();

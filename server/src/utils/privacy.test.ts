@@ -10,7 +10,7 @@ describe("booking privacy", () => {
     assert.equal(confirmed.accessCode, "1234");
   });
 
-  it("keeps a payer's method and withholds gateway ids from both parties", () => {
+  it("gives the payer a receipt paymentId while withholding secrets and host method", () => {
     const payment = {
       id: "paydoc",
       status: "PAID",
@@ -26,7 +26,7 @@ describe("booking privacy", () => {
     const payer = publicPaymentView(payment, true);
     assert.equal(payer?.method, "upi");
     assert.equal(payer?.status, "PAID");
-    assert.equal(payer?.paymentId, undefined);
+    assert.equal(payer?.paymentId, "pay_1");
     assert.equal(payer?.orderId, undefined);
     assert.equal(payer?.refundId, undefined);
     assert.equal(payer?.signature, undefined);

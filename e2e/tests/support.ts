@@ -50,6 +50,12 @@ export const API_ORIGIN = `http://127.0.0.1:${process.env.E2E_PORT || "5055"}`;
 export const CONSOLE_ORIGIN = `${API_ORIGIN}/e2e-console`;
 export const HOOK_HEADERS = { "x-e2e-hook": "1" };
 
+/** Mandatory Terms + Privacy checkboxes on /signup/account. */
+export async function acceptSignupConsent(page: Page) {
+  await page.locator("label").filter({ hasText: "Terms & Conditions" }).locator('input[type="checkbox"]').check();
+  await page.locator("label").filter({ hasText: "Privacy Policy" }).locator('input[type="checkbox"]').check();
+}
+
 let slot = 0;
 
 export function nextSlot() {

@@ -29,10 +29,17 @@ export function publicPaymentHistory(payment: Record<string, unknown>) {
   return view;
 }
 
-/** Neither party receives Razorpay ids. The other party also does not see the payment method. */
+/**
+ * Gateway secrets stay redacted for both parties.
+ * The payer still gets a receipt paymentId (not orderId/signature); hosts do not.
+ */
 export function publicPaymentView(payment: Record<string, unknown> | null | undefined, viewerPaid: boolean) {
   if (!payment) return null;
   const view = publicPaymentHistory(payment);
-  if (!viewerPaid) delete view.method;
+  if (!viewerPaid) {
+    delete view.method;
+  } else if (typeof payment.paymentId === "string" && payment.paymentId) {
+    view.paymentId = payment.paymentId;
+  }
   return view;
 }
