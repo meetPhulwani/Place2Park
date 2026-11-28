@@ -51,9 +51,31 @@ export interface HostListing {
   status: string;
   area: string;
   city: string;
+  locality: string;
   pricePerHour: number;
   upcomingBookings: number;
   rejectionReason: string;
+  /** Cover / first listing photo URL for My Spaces cards. */
+  imageUrl: string | null;
+  vehicleTypes: string;
+  covered: boolean;
+  evCharging: boolean;
+  cctv: boolean;
+}
+
+/** Prefer cover (lowest sortOrder) then first available image URL. */
+export function hostListingCoverUrl(images: unknown): string | null {
+  if (!Array.isArray(images) || images.length === 0) return null;
+  const rows = images.flatMap((item) => {
+    const row = record(item);
+    const url = text(row?.url).trim();
+    if (!row || !url) return [];
+    const sortOrder = typeof row.sortOrder === "number" && Number.isFinite(row.sortOrder) ? row.sortOrder : Number.POSITIVE_INFINITY;
+    return [{ url, sortOrder }];
+  });
+  if (rows.length === 0) return null;
+  rows.sort((a, b) => a.sortOrder - b.sortOrder);
+  return rows[0]?.url ?? null;
 }
 
 /** Host-facing labels for existing SPACE_STATUSES (backend enum). */
@@ -80,15 +102,22 @@ export function parseHostListings(value: unknown): HostListing[] {
     const row = record(item);
     const id = text(row?.id || row?._id);
     if (!row || !id) return [];
+    const locality = text(row.locality) || text(row.area);
     return [{
       id,
       title: text(row.title) || "Listing",
       status: text(row.status),
       area: text(row.area),
       city: text(row.city),
+      locality,
       pricePerHour: money(row.pricePerHour),
       upcomingBookings: money(row.upcomingBookings),
       rejectionReason: text(row.rejectionReason),
+      imageUrl: hostListingCoverUrl(row.images),
+      vehicleTypes: text(row.vehicleTypes) || "CAR",
+      covered: row.covered === true,
+      evCharging: row.evCharging === true,
+      cctv: row.cctv === true,
     }];
   });
 }

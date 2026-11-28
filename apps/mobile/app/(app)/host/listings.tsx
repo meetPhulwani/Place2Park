@@ -5,12 +5,11 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { fetchHostListings, setListingStatus } from "../../../src/api/host";
 import { ApiRequestError } from "../../../src/api/client";
 import { Button } from "../../../src/components/button";
+import { HostListingCard } from "../../../src/components/host/host-listing-card";
 import { Notice } from "../../../src/components/notice";
 import { BrandHeader } from "../../../src/components/brand-header";
-import { Chip, Cluster, EmptyState, ErrorState, Header, Screen, Sheet, SkeletonBlock, TextCard } from "../../../src/components/seeker/ui";
+import { Chip, Cluster, EmptyState, ErrorState, Header, Screen, Sheet, SkeletonBlock } from "../../../src/components/seeker/ui";
 import { colors, fonts } from "../../../src/constants/theme";
-import { listingRejectionMessage, listingStatusLabel } from "../../../src/lib/marketplace";
-import { formatHourlyPrice } from "../../../src/lib/money";
 import { useApiClient } from "../../../src/services/api";
 import { useExpireSession } from "../../../src/services/query";
 
@@ -27,6 +26,11 @@ export default function HostListingsScreen() {
       void queryClient.invalidateQueries({ queryKey: ["host"] });
     },
   });
+
+  function openListing(id: string) {
+    router.push({ pathname: "/(app)/host/listing-form", params: { id } } as unknown as Href);
+  }
+
   return (
     <Screen scroll tabInset>
       <BrandHeader />
@@ -37,24 +41,24 @@ export default function HostListingsScreen() {
       {listings.isSuccess && listings.data.length === 0 ? <EmptyState title="No listings yet" body="Create a parking space to start receiving bookings." /> : null}
       {status.error instanceof ApiRequestError ? <Notice message={status.error.message} /> : null}
       {listings.data?.map((listing) => (
-        <TextCard
+        <HostListingCard
           key={listing.id}
-          title={listing.title}
-          body={`${listing.area} ${listing.city} · ${listingStatusLabel(listing.status)} · ${formatHourlyPrice(listing.pricePerHour)}`}
-        >
-          {listingRejectionMessage(listing.status, listing.rejectionReason) ? (
-            <Text style={styles.rejectCopy}>{listingRejectionMessage(listing.status, listing.rejectionReason)}</Text>
-          ) : null}
-          <Cluster>
-            <Chip label="Edit" onPress={() => router.push({ pathname: "/(app)/host/listing-form", params: { id: listing.id } } as unknown as Href)} />
-            {listing.status === "PAUSED" ? <Chip label="Activate" onPress={() => status.mutate({ id: listing.id, action: "activate" })} /> : null}
-            {listing.status === "ACTIVE" || listing.status === "VERIFIED" ? <Chip label="Pause" onPress={() => status.mutate({ id: listing.id, action: "pause" })} /> : null}
-            {listing.status === "DRAFT" || listing.status === "REJECTED" ? (
-              <Chip label="Verify and Publish" onPress={() => status.mutate({ id: listing.id, action: "submit" })} />
-            ) : null}
-            <Chip label="Delete" onPress={() => setPendingDelete(listing.id)} />
-          </Cluster>
-        </TextCard>
+          listing={listing}
+          onPress={() => openListing(listing.id)}
+          actions={
+            <Cluster>
+              <Chip label="Edit" onPress={() => openListing(listing.id)} />
+              {listing.status === "PAUSED" ? <Chip label="Activate" onPress={() => status.mutate({ id: listing.id, action: "activate" })} /> : null}
+              {listing.status === "ACTIVE" || listing.status === "VERIFIED" ? (
+                <Chip label="Pause" onPress={() => status.mutate({ id: listing.id, action: "pause" })} />
+              ) : null}
+              {listing.status === "DRAFT" || listing.status === "REJECTED" ? (
+                <Chip label="Verify and Publish" onPress={() => status.mutate({ id: listing.id, action: "submit" })} />
+              ) : null}
+              <Chip label="Delete" onPress={() => setPendingDelete(listing.id)} />
+            </Cluster>
+          }
+        />
       ))}
       <Sheet visible={Boolean(pendingDelete)} title="Delete this listing?" onClose={() => setPendingDelete(null)}>
         <Text style={styles.sheetCopy}>The server keeps the listing when it still has an upcoming confirmed booking.</Text>
@@ -71,5 +75,4 @@ export default function HostListingsScreen() {
 
 const styles = StyleSheet.create({
   sheetCopy: { color: colors.charcoal, fontFamily: fonts.regular, fontSize: 15, lineHeight: 22 },
-  rejectCopy: { color: colors.danger, fontFamily: fonts.regular, fontSize: 13, lineHeight: 18 },
 });

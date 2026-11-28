@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
+  hostListingCoverUrl,
   listingRejectionMessage,
   listingStatusLabel,
   parseHostEarnings,
+  parseHostListings,
   parseNotifications,
   parsePendingReviews,
   parseSupportCase,
@@ -80,5 +82,60 @@ describe("listing status labels", () => {
     assert.match(listingRejectionMessage("REJECTED") ?? "", /not approved/);
     assert.equal(listingRejectionMessage("REJECTED", "Blurry photos"), "Blurry photos");
     assert.equal(listingRejectionMessage("PENDING_REVIEW"), null);
+  });
+});
+
+describe("host listing cover image", () => {
+  it("prefers the lowest sortOrder image then the first available url", () => {
+    assert.equal(
+      hostListingCoverUrl([
+        { url: "https://cdn.example/second.jpg", sortOrder: 2 },
+        { url: "https://cdn.example/cover.jpg", sortOrder: 0 },
+        { url: "https://cdn.example/third.jpg", sortOrder: 1 },
+      ]),
+      "https://cdn.example/cover.jpg"
+    );
+    assert.equal(hostListingCoverUrl([{ url: "https://cdn.example/only.jpg" }]), "https://cdn.example/only.jpg");
+    assert.equal(hostListingCoverUrl([{ alt: "missing" }, { url: "https://cdn.example/ok.jpg" }]), "https://cdn.example/ok.jpg");
+    assert.equal(hostListingCoverUrl([]), null);
+  });
+
+  it("parses listing card fields including per-listing cover and amenities", () => {
+    const listings = parseHostListings({
+      listings: [
+        {
+          id: "l1",
+          title: "Juhu bay",
+          status: "PENDING_REVIEW",
+          area: "Juhu",
+          locality: "JVPD",
+          city: "Mumbai",
+          pricePerHour: 4500,
+          vehicleTypes: "CAR,BIKE",
+          covered: true,
+          cctv: true,
+          images: [
+            { url: "https://cdn.example/a.jpg", sortOrder: 1 },
+            { url: "https://cdn.example/cover.jpg", sortOrder: 0 },
+          ],
+        },
+        {
+          id: "l2",
+          title: "Draft stall",
+          status: "DRAFT",
+          area: "Bandra",
+          city: "Mumbai",
+          pricePerHour: 3000,
+          images: [],
+        },
+      ],
+    });
+    assert.equal(listings[0]?.imageUrl, "https://cdn.example/cover.jpg");
+    assert.equal(listings[0]?.locality, "JVPD");
+    assert.equal(listings[0]?.vehicleTypes, "CAR,BIKE");
+    assert.equal(listings[0]?.covered, true);
+    assert.equal(listings[0]?.cctv, true);
+    assert.equal(listings[1]?.imageUrl, null);
+    assert.equal(listings[1]?.locality, "Bandra");
   });
 });
