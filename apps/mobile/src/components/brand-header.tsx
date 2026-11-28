@@ -10,29 +10,36 @@ import {
   refreshExploreQueries,
   shouldTriggerExploreHome,
 } from "../lib/home-navigation";
+import { PROVIDER_HOME_HREF } from "../lib/provider-navigation";
+import { isProviderRole } from "../lib/settings";
+import { useAuth } from "../services/auth-context";
 import { Logo } from "./logo";
 import { useAndroidDrawer } from "./navigation/android-drawer-context";
 
-/** Shared text-only Place2Park wordmark. Tapping returns to Explore and refreshes search. */
+/** Shared text-only Place2Park wordmark. Android also shows the Host/Seeker drawer menu. */
 export function BrandHeader() {
   const queryClient = useQueryClient();
   const drawer = useAndroidDrawer();
+  const { state } = useAuth();
+  const provider = state.status === "signed-in" && isProviderRole(state.user.role);
 
   const goHome = useCallback(() => {
+    if (provider) {
+      router.navigate(PROVIDER_HOME_HREF);
+      return;
+    }
     if (!shouldTriggerExploreHome()) return;
-    // navigate reuses the existing tabs screen instead of stacking a duplicate Explore.
     router.navigate(EXPLORE_HOME_HREF as Href);
-    // Prefer Explore's mounted refresh (location + queries). Fall back if the tab is not mounted.
     if (!notifyExploreHomeRefresh()) {
       void refreshExploreQueries(queryClient);
     }
-  }, [queryClient]);
+  }, [provider, queryClient]);
 
   const wordmark = (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel="Place2Park home"
-      accessibilityHint="Goes to Explore and refreshes parking results"
+      accessibilityHint={provider ? "Goes to the provider dashboard" : "Goes to Explore and refreshes parking results"}
       hitSlop={8}
       onPress={goHome}
       style={({ pressed }) => [styles.wordmarkTap, pressed ? styles.pressed : null]}

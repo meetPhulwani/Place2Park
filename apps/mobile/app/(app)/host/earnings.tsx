@@ -5,6 +5,7 @@ import { ApiRequestError } from "../../../src/api/client";
 import { Button } from "../../../src/components/button";
 import { Notice } from "../../../src/components/notice";
 import { SettingValue, SettingsCard } from "../../../src/components/settings-ui";
+import { BrandHeader } from "../../../src/components/brand-header";
 import { ErrorState, Header, Screen, SectionHeader, SkeletonBlock, TextCard } from "../../../src/components/seeker/ui";
 import { formatInr } from "../../../src/lib/money";
 import { useApiClient } from "../../../src/services/api";
@@ -22,6 +23,7 @@ export default function HostEarningsScreen() {
   const data = earnings.data;
   return (
     <Screen scroll tabInset>
+      <BrandHeader />
       <Header title="Earnings" subtitle="Gross parking fees, the 10% host commission, and net earnings are calculated on the server." onBack={() => router.back()} />
       {earnings.isPending ? <SkeletonBlock /> : null}
       {earnings.isError ? <ErrorState message={earnings.error instanceof ApiRequestError ? earnings.error.message : "Earnings could not be loaded."} onRetry={() => void earnings.refetch()} /> : null}

@@ -8,6 +8,7 @@ import { ApiRequestError } from "../../../src/api/client";
 import { Button } from "../../../src/components/button";
 import { Field } from "../../../src/components/field";
 import { Notice } from "../../../src/components/notice";
+import { BrandHeader } from "../../../src/components/brand-header";
 import { Chip, ErrorState, Header, Screen, SectionHeader, SkeletonBlock } from "../../../src/components/seeker/ui";
 import { readCurrentLocation } from "../../../src/services/device-location";
 import { useApiClient } from "../../../src/services/api";
@@ -62,10 +63,22 @@ export default function ListingFormScreen() {
     queryFn: () => api.request<{ listing: Record<string, unknown> }>(`/host/listings/${listingId}`),
   });
   if (listingId && existing.isPending) {
-    return <Screen scroll><Header title="Edit listing" onBack={() => router.back()} /><SkeletonBlock /></Screen>;
+    return (
+      <Screen scroll tabInset>
+        <BrandHeader />
+        <Header title="Edit listing" onBack={() => router.back()} />
+        <SkeletonBlock />
+      </Screen>
+    );
   }
   if (listingId && existing.isError) {
-    return <Screen scroll><Header title="Edit listing" onBack={() => router.back()} /><ErrorState message="This listing could not be loaded." onRetry={() => void existing.refetch()} /></Screen>;
+    return (
+      <Screen scroll tabInset>
+        <BrandHeader />
+        <Header title="Edit listing" onBack={() => router.back()} />
+        <ErrorState message="This listing could not be loaded." onRetry={() => void existing.refetch()} />
+      </Screen>
+    );
   }
   return <ListingEditor api={api} listingId={listingId} stored={existing.data?.listing} />;
 }
@@ -173,7 +186,8 @@ function ListingEditor({ api, listingId, stored }: { api: ApiClient; listingId?:
     }
   }
   return (
-    <Screen scroll>
+    <Screen scroll tabInset>
+      <BrandHeader />
       <Header title={listingId ? "Edit listing" : "New listing"} subtitle="The server checks the address, price, and photos." onBack={() => router.back()} />
       <Field label="Title" value={title} onChangeText={setTitle} />
       <Field label="Address" value={address} onChangeText={setAddress} />

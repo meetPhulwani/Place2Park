@@ -1,4 +1,7 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Modal, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { router, type Href } from "expo-router";
 import { useQueryClient } from "@tanstack/react-query";
 import { createPaymentOrder, verifyPayment } from "../../api/payments";
 import { ApiRequestError } from "../../api/client";
@@ -6,8 +9,11 @@ import { Button } from "../button";
 import { Notice } from "../notice";
 import { RazorpayCheckout, type CheckoutEvent } from "./razorpay-checkout";
 import { verificationMessage, verificationOutcome, type PaymentOrder } from "../../lib/payments";
+import { colors, fonts, layout, type } from "../../constants/theme";
 import { useAuth } from "../../services/auth-context";
 import { useApiClient } from "../../services/api";
+
+const SUCCESS_AUTO_NAV_MS = 3000;
 
 export function PayButton({
   bookingId,
@@ -21,12 +27,31 @@ export function PayButton({
   const api = useApiClient();
   const { state } = useAuth();
   const queryClient = useQueryClient();
+  const insets = useSafeAreaInsets();
   const [order, setOrder] = useState<PaymentOrder | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [success, setSuccess] = useState(false);
+  const [showSuccessScreen, setShowSuccessScreen] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const navigated = useRef(false);
   const user = state.status === "signed-in" ? state.user : null;
+
+  function goToBookingDetails() {
+    if (navigated.current) return;
+    navigated.current = true;
+    setShowSuccessScreen(false);
+    router.replace({ pathname: "/(app)/booking/[id]", params: { id: bookingId } } as unknown as Href);
+  }
+
+  useEffect(() => {
+    if (!showSuccessScreen) return;
+    const timer = setTimeout(() => {
+      goToBookingDetails();
+    }, SUCCESS_AUTO_NAV_MS);
+    return () => clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- navigate once when success opens
+  }, [showSuccessScreen, bookingId]);
 
   async function startCheckout(renewOrder = false) {
     if (lock.current) return;
@@ -34,6 +59,8 @@ export function PayButton({
     setBusy(true);
     setMessage(null);
     setSuccess(false);
+    setShowSuccessScreen(false);
+    navigated.current = false;
     setOrder(null);
     try {
       const next = await createPaymentOrder(api, bookingId, { renewOrder });
@@ -60,12 +87,20 @@ export function PayButton({
     try {
       const verified = await verifyPayment(api, { bookingId, ...event });
       const outcome = verificationOutcome(verified);
-      setSuccess(outcome !== "refunded");
-      setMessage(verificationMessage(outcome));
+      if (outcome === "refunded") {
+        setSuccess(false);
+        setMessage(verificationMessage(outcome));
+        return;
+      }
+      setSuccess(true);
+      setMessage(null);
+      setShowSuccessScreen(true);
       await queryClient.invalidateQueries({ queryKey: ["booking", bookingId] });
       await queryClient.invalidateQueries({ queryKey: ["bookings"] });
       await queryClient.invalidateQueries({ queryKey: ["payments"] });
     } catch (error) {
+      setSuccess(false);
+      setShowSuccessScreen(false);
       setMessage(error instanceof ApiRequestError ? error.message : "Payment could not be verified. Your booking is still unpaid.");
     } finally {
       lock.current = false;
@@ -75,12 +110,7 @@ export function PayButton({
 
   return (
     <>
-      <Button
-        label="Pay now"
-        loading={busy && !order}
-        disabled={busy}
-        onPress={() => void startCheckout(false)}
-      />
+      <Button label="Pay now" loading={busy && !order} disabled={busy || showSuccessScreen} onPress={() => void startCheckout(false)} />
       {message ? <Notice tone={success ? "success" : "danger"} message={message} /> : null}
       {message && !success && !order ? (
         <Button label="Try again" variant="secondary" disabled={busy} onPress={() => void startCheckout(true)} />
@@ -93,6 +123,41 @@ export function PayButton({
           onEvent={(event) => void onEvent(event)}
         />
       ) : null}
+      <Modal visible={showSuccessScreen} animationType="fade" onRequestClose={goToBookingDetails}>
+        <View style={[styles.successFill, { paddingTop: insets.top + layout.gap, paddingBottom: insets.bottom + layout.gap }]}>
+          <Text style={styles.successTitle}>Payment successful</Text>
+          <Text style={styles.successBody}>
+            {bookingCode ? `Booking ${bookingCode} is confirmed.` : "Your booking is confirmed."} You can continue to the booking details.
+          </Text>
+          <Button label="Done" onPress={goToBookingDetails} />
+          <Text style={styles.successHint}>Continuing automatically…</Text>
+        </View>
+      </Modal>
     </>
   );
 }
+
+const styles = StyleSheet.create({
+  successFill: {
+    flex: 1,
+    backgroundColor: colors.white,
+    paddingHorizontal: layout.screen,
+    justifyContent: "center",
+    gap: layout.gap,
+  },
+  successTitle: { ...type.screen, textAlign: "center" },
+  successBody: {
+    color: colors.muted,
+    fontFamily: fonts.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    textAlign: "center",
+  },
+  successHint: {
+    color: colors.muted,
+    fontFamily: fonts.regular,
+    fontSize: 13,
+    lineHeight: 18,
+    textAlign: "center",
+  },
+});

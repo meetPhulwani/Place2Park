@@ -6,6 +6,7 @@ import { fetchHostListings, setListingStatus } from "../../../src/api/host";
 import { ApiRequestError } from "../../../src/api/client";
 import { Button } from "../../../src/components/button";
 import { Notice } from "../../../src/components/notice";
+import { BrandHeader } from "../../../src/components/brand-header";
 import { Chip, Cluster, EmptyState, ErrorState, Header, Screen, Sheet, SkeletonBlock, TextCard } from "../../../src/components/seeker/ui";
 import { colors, fonts } from "../../../src/constants/theme";
 import { formatHourlyPrice } from "../../../src/lib/money";
@@ -27,6 +28,7 @@ export default function HostListingsScreen() {
   });
   return (
     <Screen scroll tabInset>
+      <BrandHeader />
       <Header title="My Spaces" onBack={() => router.back()} />
       <Button label="New listing" onPress={() => router.push("/(app)/host/listing-form" as Href)} />
       {listings.isPending ? <SkeletonBlock /> : null}

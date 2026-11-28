@@ -6,6 +6,7 @@ import { ApiRequestError } from "../../../src/api/client";
 import { Button } from "../../../src/components/button";
 import { Field } from "../../../src/components/field";
 import { Notice } from "../../../src/components/notice";
+import { BrandHeader } from "../../../src/components/brand-header";
 import { Chip, Header, Screen } from "../../../src/components/seeker/ui";
 import { useApiClient } from "../../../src/services/api";
 
@@ -55,7 +56,8 @@ export default function HostCalendarScreen() {
     },
   });
   return (
-    <Screen scroll>
+    <Screen scroll tabInset>
+      <BrandHeader />
       <Header title="Availability" subtitle="Weekly hours are set on the listing. Block a date here for a temporary closure." onBack={() => router.back()} />
       {listings.data?.map((listing) => <Chip key={listing.id} label={listing.title} selected={listing.id === selected} onPress={() => setSpaceId(listing.id)} />)}
       <Field label="Date (YYYY-MM-DD)" value={date} onChangeText={setDate} autoCapitalize="none" />

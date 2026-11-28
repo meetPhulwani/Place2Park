@@ -2,6 +2,7 @@ import { useState } from "react";
 import { router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchHostBookings } from "../../../src/api/host";
+import { BrandHeader } from "../../../src/components/brand-header";
 import { Chip, Cluster, EmptyState, ErrorState, Header, Screen, SkeletonBlock, TextCard } from "../../../src/components/seeker/ui";
 import { useApiClient } from "../../../src/services/api";
 import { useExpireSession } from "../../../src/services/query";
@@ -15,6 +16,7 @@ export default function HostBookingsScreen() {
   useExpireSession(bookings.error);
   return (
     <Screen scroll tabInset>
+      <BrandHeader />
       <Header title="Parkings" onBack={() => router.back()} />
       <Cluster>
         {FILTERS.map((item) => <Chip key={item} label={item} selected={item === status} onPress={() => setStatus(item)} />)}

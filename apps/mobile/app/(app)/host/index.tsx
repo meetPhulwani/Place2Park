@@ -1,7 +1,7 @@
-import { router, type Href } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
 import { fetchHostOverview } from "../../../src/api/host";
-import { SettingLink, SettingValue, SettingsCard } from "../../../src/components/settings-ui";
+import { BrandHeader } from "../../../src/components/brand-header";
+import { SettingValue, SettingsCard } from "../../../src/components/settings-ui";
 import { ErrorState, Header, Screen, SectionHeader, SkeletonBlock } from "../../../src/components/seeker/ui";
 import { formatInr } from "../../../src/lib/money";
 import { useApiClient } from "../../../src/services/api";
@@ -15,9 +15,15 @@ export default function HostHomeScreen() {
   const data = overview.data;
   return (
     <Screen scroll tabInset>
+      <BrandHeader />
       <Header title="Dashboard" subtitle="Listings, arrivals, and earnings." />
       {overview.isPending ? <SkeletonBlock /> : null}
-      {overview.isError ? <ErrorState message={overview.error instanceof ApiRequestError ? overview.error.message : "The host overview could not be loaded."} onRetry={() => void overview.refetch()} /> : null}
+      {overview.isError ? (
+        <ErrorState
+          message={overview.error instanceof ApiRequestError ? overview.error.message : "The host overview could not be loaded."}
+          onRetry={() => void overview.refetch()}
+        />
+      ) : null}
       {data ? (
         <>
           <SectionHeader title="Overview" />
@@ -30,13 +36,6 @@ export default function HostHomeScreen() {
           </SettingsCard>
         </>
       ) : null}
-      <SectionHeader title="Tools" />
-      <SettingsCard>
-        <SettingLink label="Listings" onPress={() => router.push("/(app)/host/listings" as Href)} />
-        <SettingLink label="Bookings" onPress={() => router.push("/(app)/host/bookings" as Href)} />
-        <SettingLink label="Availability" onPress={() => router.push("/(app)/host/calendar" as Href)} />
-        <SettingLink label="Earnings" onPress={() => router.push("/(app)/host/earnings" as Href)} />
-      </SettingsCard>
     </Screen>
   );
 }

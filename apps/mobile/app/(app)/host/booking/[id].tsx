@@ -7,6 +7,7 @@ import { ApiRequestError } from "../../../../src/api/client";
 import { Button } from "../../../../src/components/button";
 import { Field } from "../../../../src/components/field";
 import { Notice } from "../../../../src/components/notice";
+import { BrandHeader } from "../../../../src/components/brand-header";
 import { Header, Screen } from "../../../../src/components/seeker/ui";
 import { colors, fonts, layout } from "../../../../src/constants/theme";
 import { useApiClient } from "../../../../src/services/api";
@@ -35,7 +36,8 @@ export default function HostArrivalScreen() {
     onError: (error) => setMessage(error instanceof ApiRequestError ? error.message : "The code could not be verified."),
   });
   return (
-    <Screen scroll>
+    <Screen scroll tabInset>
+      <BrandHeader />
       <Header title="Arrival" subtitle="Confirm the registered vehicle before entering the driver's code." onBack={() => router.back()} />
       <Text style={styles.copy}>
         Status {bookingStatus || "Unknown"}
