@@ -366,13 +366,26 @@ describe("admin listing moderation", () => {
     const pending = await createPublishedListing("development");
     const res = jsonRes();
     await getAdminListing(consoleAuthed({ id: "sa1", role: "SUPER_ADMIN", email: "super@place2park.test" }, { params: { id: pending.id } }), res);
-    const listing = (res.body as { data: { listing: { id: string; status: string; title: string; address?: string; hostId?: { email?: string } } } }).data
-      .listing;
+    const listing = (res.body as {
+      data: {
+        listing: {
+          id: string;
+          status: string;
+          title: string;
+          address?: string;
+          hostId?: { email?: string };
+          images?: { url?: string }[];
+        };
+      };
+    }).data.listing;
     assert.equal(listing.id, pending.id);
     assert.equal(listing.status, "PENDING_REVIEW");
     assert.ok(listing.title);
     assert.ok(listing.address);
     assert.ok(listing.hostId?.email);
+    assert.ok(Array.isArray(listing.images));
+    assert.ok(listing.images!.length >= 1);
+    assert.ok(listing.images!.every((image) => typeof image.url === "string" && image.url.length > 0));
   });
 
   it("rejects invalid listing ids and missing listings on review fetch", async () => {

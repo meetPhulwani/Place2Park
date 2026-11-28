@@ -20,3 +20,21 @@ const TYPES: Record<string, string> = {
 export function consoleAssetType(file: string): string {
   return TYPES[path.extname(file).toLowerCase()] ?? "application/octet-stream";
 }
+
+/**
+ * Console document CSP. Host listing photos are often absolute Cloudinary URLs
+ * (or same-origin /uploads). Blocking CDN hosts made review thumbnails empty.
+ */
+export function consoleDocumentCsp(isProd: boolean): string {
+  const script = isProd ? "'self'" : "'self' 'unsafe-inline'";
+  return [
+    "default-src 'self'",
+    `script-src ${script}`,
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
+    "font-src 'self' https://fonts.gstatic.com data:",
+    "img-src 'self' data: blob: https://res.cloudinary.com https://*.onrender.com https://api.place2park.me",
+    "connect-src 'self' ws:",
+    "base-uri 'none'",
+    "frame-ancestors 'none'",
+  ].join("; ");
+}

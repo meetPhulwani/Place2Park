@@ -5,17 +5,13 @@ import { fileURLToPath } from "node:url";
 import express, { type Express, type Request, type Response } from "express";
 import { isProd } from "./config/env.js";
 import { adminConsolePath } from "./utils/admin-secret.js";
-import { consoleAssetType } from "./utils/console-asset.js";
+import { consoleAssetType, consoleDocumentCsp } from "./utils/console-asset.js";
 
 const PLACEHOLDER = "/__console_base__";
 
 function applyConsoleDocumentHeaders(res: Response) {
   res.removeHeader("Content-Security-Policy");
-  const script = isProd ? "'self'" : "'self' 'unsafe-inline'";
-  res.setHeader(
-    "Content-Security-Policy",
-    `default-src 'self'; script-src ${script}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com data:; img-src 'self' data:; connect-src 'self' ws:; base-uri 'none'; frame-ancestors 'none'`
-  );
+  res.setHeader("Content-Security-Policy", consoleDocumentCsp(isProd));
 }
 
 export function registerConsoleSpa(app: Express) {

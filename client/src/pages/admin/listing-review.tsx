@@ -1,10 +1,12 @@
 import * as React from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft } from "lucide-react";
+import { AdminListingPhoto, sortedListingImages } from "@/components/admin-listing-photo";
 import { ListingModeration } from "@/components/listing-moderation";
 import { SpaceStatusBadge, Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import { mediaUrl } from "@/lib/media-url";
 import { consoleApi, errorMessage } from "@/services/console-api";
 import { formatDate, formatINR } from "@/lib/utils";
 
@@ -50,7 +52,7 @@ type ReviewListing = {
   pricePerHour: number;
   accessInstructions?: string;
   availability?: { dayOfWeek: number; startMinute: number; endMinute: number }[];
-  images?: { url?: string; alt?: string }[];
+  images?: { url?: string; alt?: string; sortOrder?: number }[];
   hostId?: HostInfo;
   openReports?: number;
   reviewedAt?: string;
@@ -202,33 +204,28 @@ export default function AdminListingReviewPage() {
 
       <section className="space-y-3">
         <h2 className="text-sm font-semibold text-slate-900">Photos</h2>
-        {listing.images?.length ? (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-            {listing.images.map((image, index) =>
-              image.url ? (
-                <button
+        {(() => {
+          const photos = sortedListingImages(listing.images);
+          if (!photos.length) {
+            return (
+              <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
+                No photos uploaded for this listing.
+              </p>
+            );
+          }
+          return (
+            <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+              {photos.map((image, index) => (
+                <AdminListingPhoto
                   key={`${image.url}-${index}`}
-                  type="button"
-                  className="overflow-hidden rounded-xl border border-slate-200 bg-slate-50"
-                  onClick={() => setPreview(image.url!)}
-                >
-                  <img
-                    src={image.url}
-                    alt={image.alt || `${listing.title} photo ${index + 1}`}
-                    className="aspect-square w-full object-cover"
-                    onError={(e) => {
-                      (e.currentTarget as HTMLImageElement).style.display = "none";
-                    }}
-                  />
-                </button>
-              ) : null
-            )}
-          </div>
-        ) : (
-          <p className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-4 text-sm text-slate-500">
-            No photos uploaded for this listing.
-          </p>
-        )}
+                  url={image.url!}
+                  alt={image.alt || `${listing.title} photo ${index + 1}`}
+                  onOpen={setPreview}
+                />
+              ))}
+            </div>
+          );
+        })()}
       </section>
 
       <section className="grid gap-4 md:grid-cols-2">
@@ -338,7 +335,11 @@ export default function AdminListingReviewPage() {
             aria-label="Close photo preview"
             onClick={() => setPreview(null)}
           />
-          <img src={preview} alt="Listing photo preview" className="relative z-10 max-h-[85vh] max-w-full rounded-xl object-contain" />
+          <img
+            src={mediaUrl(preview) || preview}
+            alt="Listing photo preview"
+            className="relative z-10 max-h-[85vh] max-w-full rounded-xl object-contain"
+          />
           <Button className="absolute bottom-6 right-6 z-10" variant="secondary" onClick={() => setPreview(null)}>
             Close
           </Button>

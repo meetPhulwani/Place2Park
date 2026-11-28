@@ -1,10 +1,11 @@
 import * as React from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { api } from "@/services/console-api";
+import { AdminListingPhoto, sortedListingImages } from "@/components/admin-listing-photo";
+import { ListingModeration } from "@/components/listing-moderation";
 import { SpaceStatusBadge, Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { formatINR, formatDate } from "@/lib/utils";
-import { ListingModeration } from "@/components/listing-moderation";
+import { api } from "@/services/console-api";
 
 const STATUSES = ["ALL", "PENDING_REVIEW", "VERIFIED", "ACTIVE", "PAUSED", "REJECTED", "HIDDEN", "DRAFT"];
 
@@ -20,7 +21,7 @@ interface AdminListing {
   updatedAt: string;
   createdAt?: string;
   rejectionReason?: string;
-  images?: { url?: string; alt?: string }[];
+  images?: { url?: string; alt?: string; sortOrder?: number }[];
   hostId: { name?: string; email?: string } | null;
   openReports: number;
 }
@@ -98,15 +99,18 @@ export default function AdminListingsPage() {
             }}
           >
             <div className="flex min-w-0 flex-1 gap-3">
-              {l.images?.[0]?.url ? (
-                <img
-                  src={l.images[0].url}
-                  alt={l.images[0].alt || l.title}
-                  className="hidden h-20 w-20 shrink-0 rounded-xl object-cover sm:block"
-                />
-              ) : (
-                <div className="hidden h-20 w-20 shrink-0 rounded-xl bg-slate-100 sm:block" aria-hidden />
-              )}
+              {(() => {
+                const cover = sortedListingImages(l.images)[0];
+                return cover?.url ? (
+                  <AdminListingPhoto
+                    url={cover.url}
+                    alt={cover.alt || l.title}
+                    className="hidden h-20 w-20 shrink-0 sm:block"
+                  />
+                ) : (
+                  <div className="hidden h-20 w-20 shrink-0 rounded-xl border border-dashed border-slate-300 bg-slate-50 sm:block" aria-hidden />
+                );
+              })()}
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate text-[15px] font-semibold text-slate-900">{l.title}</span>
