@@ -10,6 +10,20 @@ export function redactBooking<T extends Record<string, unknown>>(booking: T): T 
   return booking;
 }
 
+/**
+ * Seeker-facing booking money. Host commission (`platformFee`) and host earnings
+ * stay in the database for settlement but are not shown to seekers.
+ */
+export function seekerBookingMoney<T extends Record<string, unknown>>(booking: T): T {
+  const view = { ...booking } as Record<string, unknown>;
+  delete view.hostEarning;
+  delete view.platformFee;
+  if (typeof view.gstAmount !== "number" || !Number.isFinite(view.gstAmount)) {
+    view.gstAmount = 0;
+  }
+  return view as T;
+}
+
 const PAYMENT_GATEWAY_FIELDS = [
   "orderId",
   "paymentId",

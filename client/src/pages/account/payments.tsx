@@ -11,7 +11,8 @@ import { formatDateTime, formatINR } from "@/lib/utils";
 function receiptText(payment: Payment & { receiptEligible?: boolean; parkingFee?: number; serviceFee?: number; totalAmount?: number; refundStatus?: string | null }) {
   if (payment.status === "REFUNDED" || payment.refundStatus === "PENDING" || payment.refundStatus === "PROCESSED") return "Refunded";
   if (!payment.receiptEligible) return "Not available";
-  return `Parking ${formatINR(payment.parkingFee ?? 0)} · service fee ${formatINR(payment.serviceFee ?? 0)} · paid ${formatINR(payment.totalAmount ?? payment.amount)}`;
+  const gst = typeof (payment as { gstAmount?: number }).gstAmount === "number" ? (payment as { gstAmount?: number }).gstAmount! : 0;
+  return `Parking ${formatINR(payment.parkingFee ?? 0)} · platform fee ${formatINR(payment.serviceFee ?? 0)} · GST ${formatINR(gst)} · paid ${formatINR(payment.totalAmount ?? payment.amount)}`;
 }
 
 const statusVariant: Record<string, "success" | "warning" | "danger" | "neutral"> = {

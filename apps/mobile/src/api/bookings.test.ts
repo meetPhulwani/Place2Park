@@ -24,9 +24,8 @@ describe("booking API", () => {
         paymentStatus: "PAYMENT_PENDING",
         parkingFee: 4000,
         platformFee: 200,
-        total: 4200,
-        hostCommission: 400,
-        hostEarning: 3600,
+        gstAmount: 36,
+        total: 4236,
         order: { keyId: "rzp_test_secret" },
       };
     });

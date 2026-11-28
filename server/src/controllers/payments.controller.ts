@@ -194,6 +194,7 @@ export async function receipt(req: AuthedRequest, res: Response) {
         start: booking.start,
         parkingFee: booking.baseAmount,
         serviceFee: booking.serviceFee,
+        gstAmount: booking.gstAmount ?? 0,
         totalAmount: booking.totalAmount,
         paymentStatus: payment.status,
         refundStatus: payment.refundStatus,
@@ -203,7 +204,7 @@ export async function receipt(req: AuthedRequest, res: Response) {
 }
 
 export async function listMine(req: AuthedRequest, res: Response) {
-  const bookings = await Booking.find({ userId: req.userId }).select("_id code spaceId status start baseAmount serviceFee totalAmount").populate("spaceId", "title");
+  const bookings = await Booking.find({ userId: req.userId }).select("_id code spaceId status start baseAmount serviceFee gstAmount totalAmount").populate("spaceId", "title");
   const payments = await Payment.find({ bookingId: { $in: bookings.map((b) => b._id) } }).sort({ createdAt: -1 });
   const byBooking = new Map(bookings.map((b) => [String(b._id), b]));
   res.json({
@@ -220,6 +221,7 @@ export async function listMine(req: AuthedRequest, res: Response) {
           start: b?.start ?? null,
           parkingFee: b?.baseAmount ?? 0,
           serviceFee: b?.serviceFee ?? 0,
+          gstAmount: b?.gstAmount ?? 0,
           totalAmount: b?.totalAmount ?? 0,
           receiptEligible: receiptEligible(b?.status ?? "", p.status, p.refundStatus ?? null),
         });

@@ -90,7 +90,7 @@ describe("availability and holds", () => {
         available: false,
         error: "CONFLICT",
         message: "Parking is already booked for this time.",
-        quote: { parkingFee: 4000, platformFee: 200, total: 4200, hostCommission: 400, hostEarning: 3600, durationMins: 60 },
+        quote: { parkingFee: 4000, platformFee: 200, gstAmount: 36, total: 4236, durationMins: 60 },
       },
       start?.toISOString() ?? ""
     );
@@ -114,15 +114,18 @@ describe("price and booking records", () => {
       {
         available: true,
         message: null,
-        quote: { parkingFee: 50000, platformFee: 2500, total: 52500, hostCommission: 5000, hostEarning: 45000, durationMins: 60 },
+        quote: { parkingFee: 10000, platformFee: 500, gstAmount: 90, total: 10590, durationMins: 60 },
       },
       "2026-11-20T04:30:00.000Z"
     );
     assert.ok(quote);
     const shown = displayedBreakdown(quote!, 1);
-    assert.equal(shown.total, 52500);
-    assert.equal(shown.driverFee, 2500);
-    assert.equal(shown.hostCommission, 5000);
+    assert.equal(shown.parkingFee, 10000);
+    assert.equal(shown.driverFee, 500);
+    assert.equal(shown.gstAmount, 90);
+    assert.equal(shown.total, 10590);
+    assert.equal("hostCommission" in shown, false);
+    assert.equal("hostEarning" in shown, false);
     assert.notEqual(shown.total, 1);
   });
 
@@ -134,9 +137,8 @@ describe("price and booking records", () => {
       paymentStatus: "PAYMENT_PENDING",
       parkingFee: 4000,
       platformFee: 200,
-      total: 4200,
-      hostCommission: 400,
-      hostEarning: 3600,
+      gstAmount: 36,
+      total: 4236,
       order: { provider: "RAZORPAY", keyId: "rzp_live_secret", orderId: "order_secret" },
     });
     assert.equal(created?.status, "PENDING");
@@ -194,9 +196,8 @@ function bookingRow(status: string) {
     vehiclePlate: "MH01AB1234",
     baseAmount: 4000,
     serviceFee: 200,
-    totalAmount: 4200,
-    platformFee: 400,
-    hostEarning: 3600,
+    gstAmount: 36,
+    totalAmount: 4236,
     spaceId: { id: "s1", title: "Bay", area: "Bandra", city: "Mumbai", images: [{ url: "https://cdn.example/a.jpg" }] },
   };
 }

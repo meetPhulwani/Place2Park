@@ -165,6 +165,7 @@ export async function createBooking(input: CreateBookingInput) {
     accessCode: accessCode(),
     baseAmount: quote.baseAmount,
     serviceFee: quote.serviceFee,
+    gstAmount: quote.gstAmount,
     totalAmount: quote.totalAmount,
     platformFee: quote.platformFee,
     hostEarning: quote.hostEarning,

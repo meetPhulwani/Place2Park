@@ -31,16 +31,35 @@ describe("payment verification", () => {
   it("shows PayButton success only after verifyPayment and navigates once to booking details", () => {
     const source = readFileSync(new URL("../components/payment/pay-button.tsx", import.meta.url), "utf8");
     assert.match(source, /verifyPayment/);
-    assert.match(source, /setShowSuccessScreen\(true\)/);
+    assert.match(source, /kind: "success"/);
+    assert.match(source, /kind: "pending"/);
     assert.match(source, /SUCCESS_AUTO_NAV_MS = 3000/);
     assert.match(source, /navigated\.current/);
     assert.match(source, /clearTimeout\(timer\)/);
     assert.match(source, /pathname: "\/\(app\)\/booking\/\[id\]"/);
-    assert.match(source, /label="Done"/);
-    assert.match(source, /label="Try again"/);
     assert.match(source, /outcome === "refunded"/);
-    const successAssign = source.indexOf("setShowSuccessScreen(true)");
+    assert.match(source, /renewOrder: true|startCheckout\(true\)/);
+    const successAssign = source.indexOf('kind: "success"');
     const verifyCall = source.indexOf("verifyPayment(");
+    const pendingAssign = source.indexOf('kind: "pending"');
     assert.ok(verifyCall >= 0 && successAssign > verifyCall, "success UI must open only after verifyPayment");
+    assert.ok(pendingAssign >= 0 && pendingAssign < successAssign, "pending UI must appear before verified success");
+  });
+
+  it("keeps dedicated success and failure result screens with a black Done action", () => {
+    const pay = readFileSync(new URL("../components/payment/pay-button.tsx", import.meta.url), "utf8");
+    const result = readFileSync(new URL("../components/payment/payment-result-screen.tsx", import.meta.url), "utf8");
+    assert.match(result, /Payment Successful/);
+    assert.match(result, /Payment Failed/);
+    assert.match(result, /Payment Processing/);
+    assert.match(result, /Payment Cancelled/);
+    assert.match(result, /accessibilityLabel="Done"/);
+    assert.match(result, /backgroundColor: colors\.black/);
+    assert.match(result, /Retry Payment/);
+    assert.match(pay, /kind: "failed"/);
+    assert.match(pay, /kind: "cancelled"/);
+    assert.match(pay, /result\?\.kind !== "success"/);
+    assert.match(pay, /result\.kind === "failed"/);
+    assert.doesNotMatch(pay, /setShowSuccessScreen\(true\)/);
   });
 });

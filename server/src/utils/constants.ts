@@ -71,6 +71,8 @@ export const MAX_ADVANCE_DAYS = 30;
 
 /** Driver platform/service fee, charged on top of the base parking fee. */
 export const SERVICE_FEE_PCT = 5;
+/** GST applied only to the driver platform/service fee (not the parking charge). */
+export const GST_ON_SERVICE_FEE_PCT = 18;
 /** Host commission taken from the base parking fee. Host net is 100 − this. */
 export const PLATFORM_FEE_PCT = 10;
 

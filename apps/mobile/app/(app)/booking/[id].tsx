@@ -87,9 +87,8 @@ export default function BookingDetailScreen() {
             breakdown={{
               parkingFee: detail.parkingFee,
               driverFee: detail.driverFee,
+              gstAmount: detail.gstAmount,
               total: detail.total,
-              hostCommission: detail.hostCommission,
-              hostEarning: detail.hostEarning,
               durationMins: detail.durationMins,
             }}
           />

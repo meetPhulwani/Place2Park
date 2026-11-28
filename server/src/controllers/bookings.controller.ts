@@ -6,7 +6,7 @@ import { ApiError } from "../middleware/error.js";
 import { cancelBooking, createBooking } from "../services/bookings.js";
 import { expireStalePendingBookings, progressBookingStatuses, progressOneBooking } from "../services/availability.js";
 import { razorpayConfigured } from "../services/payments.js";
-import { publicPaymentView, redactBooking, revealBookingSecrets } from "../utils/privacy.js";
+import { publicPaymentView, redactBooking, revealBookingSecrets, seekerBookingMoney } from "../utils/privacy.js";
 import { boundedText, dayQuery, historyBookingStatus, pageQuery } from "../utils/request-input.js";
 
 const withSpace = {
@@ -61,9 +61,9 @@ export async function create(req: AuthedRequest, res: Response) {
       amount: booking.totalAmount,
       parkingFee: booking.baseAmount,
       platformFee: booking.serviceFee,
+      serviceFee: booking.serviceFee,
+      gstAmount: booking.gstAmount ?? 0,
       total: booking.totalAmount,
-      hostCommission: booking.platformFee,
-      hostEarning: booking.hostEarning,
       status: booking.status,
       paymentStatus: "PAYMENT_PENDING",
       order, // provider MOCK | RAZORPAY (+ keyId when live)
@@ -136,7 +136,7 @@ export async function listMine(req: AuthedRequest, res: Response) {
     success: true,
     data: {
       bookings: bookings.map((b) => ({
-        ...redactBooking(b.toJSON() as Record<string, unknown>),
+        ...seekerBookingMoney(redactBooking(b.toJSON() as Record<string, unknown>)),
         reviewed: reviewed.has(String(b._id)),
       })),
       page,
@@ -163,7 +163,8 @@ export async function detail(req: AuthedRequest, res: Response) {
     Review.findOne({ bookingId: booking._id, userId: req.userId }),
   ]);
   const reveal = revealExactForStatus(booking.status);
-  const bookingJson = redactBooking(booking.toJSON() as Record<string, unknown>);
+  let bookingJson = redactBooking(booking.toJSON() as Record<string, unknown>);
+  if (isOwner && !isHost) bookingJson = seekerBookingMoney(bookingJson);
   bookingJson.spaceId = sanitizeSpace(bookingJson.spaceId, reveal);
   res.json({
     success: true,

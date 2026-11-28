@@ -83,9 +83,10 @@ export default function TermsPage() {
               <li>A provider, shown in the product as a Keeper, is an account with the role used for listing parking.</li>
               <li>An all-rounder is an account that can both find parking and list a space.</li>
               <li>A listing is a parking space a provider or all-rounder submits, including its price, photos, availability, and location.</li>
-              <li>The parking fee is the time-based price of the space, before the driver service fee and before the host commission.</li>
-              <li>The driver service fee is 5% of the parking fee, added to what the driver pays.</li>
-              <li>The host commission is 10% of the parking fee, deducted from what the host earns. The product stores this amount as the platform fee.</li>
+              <li>The parking fee is the time-based price of the space, before the driver platform fee, GST on that fee, and before the host commission.</li>
+              <li>The driver platform fee is 5% of the parking fee, added to what the driver pays.</li>
+              <li>GST at 18% is calculated on the driver platform fee only and added to what the driver pays.</li>
+              <li>The host commission is 10% of the parking fee, deducted from what the host earns. The product stores this amount as the platform fee on the booking record.</li>
               <li>A booking is a reservation for one listing, one start time, and one allowed duration.</li>
               <li>Razorpay is the payment service that takes checkout payments and processes refunds.</li>
               <li>A payout is a manual record of host earnings that an operator reviews. It is not an automatic bank transfer.</li>
@@ -177,10 +178,10 @@ export default function TermsPage() {
           <section id="fees" className="scroll-mt-24 border-t border-line pt-8">
             <h2 className="font-display text-xl font-semibold text-ink">10. Platform Fees and Commission</h2>
             <p className="mt-3 text-muted">
-              The parking fee is the hourly price multiplied by the booked hours, rounded to the nearest paise. The driver service fee is 5% of that parking fee, rounded to the nearest paise, and it is added to the driver’s total. The host commission is 10% of the same parking fee, rounded to the nearest paise, and it is deducted from the host’s earning. The host earning is the parking fee minus that commission.
+              The parking fee is the hourly price multiplied by the booked hours, rounded to the nearest paise. The driver platform fee is 5% of that parking fee, rounded to the nearest paise. GST at 18% is calculated on that platform fee only (not on the parking fee), rounded to the nearest paise, and is added to the driver’s total. The host commission is 10% of the same parking fee, rounded to the nearest paise, and it is deducted from the host’s earning. The host earning is the parking fee minus that commission. Host commission is not part of the driver’s bill.
             </p>
             <p className="mt-3 text-muted">
-              For a space priced at ₹100 an hour and booked for 2 hours, the parking fee is ₹200, the driver service fee is ₹10, and the driver pays ₹210. The host commission is ₹20, and the host earning is ₹180. Amounts already saved on an older booking stay as they were at checkout. The quote does not add another marketplace fee. It also does not calculate a tax. Whether any tax must be charged is not decided by this page and needs confirmation.
+              For a space priced at ₹100 an hour and booked for one hour, the parking fee is ₹100, the platform fee is ₹5, GST on the platform fee is ₹0.90, and the driver pays ₹105.90. The host commission is ₹10, and the host earning is ₹90. Amounts already saved on an older booking stay as they were at checkout. This product calculates GST on the platform fee for checkout; GST registration, tax invoices, and full compliance still need confirmation with a qualified adviser and are not claimed by this page.
             </p>
           </section>
 

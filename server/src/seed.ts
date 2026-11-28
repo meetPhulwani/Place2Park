@@ -7,7 +7,7 @@ import bcrypt from "bcryptjs";
 import {
   BlockedSlot, Booking, ConsentEvent, Favorite, HostPayout, Notification, ParkingSpace, Payment, Report, Review, User, Vehicle,
 } from "./models/index.js";
-import { PLATFORM_FEE_PCT, SERVICE_FEE_PCT } from "./utils/constants.js";
+import { computeQuote } from "./utils/pricing.js";
 import { recordRegistrationConsent } from "./services/consent.js";
 
 const PASSWORD = "password123";
@@ -17,10 +17,15 @@ const paise = (rupees: number) => rupees * 100;
 const code = (i: number) => `PK-DEMO${String(i).padStart(2, "0")}`;
 
 function quote(pricePerHour: number, mins: number) {
-  const baseAmount = Math.round((pricePerHour * mins) / 60);
-  const serviceFee = Math.round((baseAmount * SERVICE_FEE_PCT) / 100);
-  const platformFee = Math.round((baseAmount * PLATFORM_FEE_PCT) / 100);
-  return { baseAmount, serviceFee, totalAmount: baseAmount + serviceFee, platformFee, hostEarning: baseAmount - platformFee };
+  const q = computeQuote(pricePerHour, mins);
+  return {
+    baseAmount: q.baseAmount,
+    serviceFee: q.serviceFee,
+    gstAmount: q.gstAmount,
+    totalAmount: q.totalAmount,
+    platformFee: q.platformFee,
+    hostEarning: q.hostEarning,
+  };
 }
 function at(daysFromNow: number, hour: number, min = 0) {
   const d = new Date();

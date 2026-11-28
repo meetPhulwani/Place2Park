@@ -12,9 +12,8 @@ export type BookingScope = "upcoming" | "past" | "cancelled";
 export interface PriceBreakdown {
   parkingFee: number;
   driverFee: number;
+  gstAmount: number;
   total: number;
-  hostCommission: number;
-  hostEarning: number;
   durationMins: number;
 }
 
@@ -46,9 +45,8 @@ export interface BookingSummary {
   expiresAt: string | null;
   parkingFee: number;
   driverFee: number;
+  gstAmount: number;
   total: number;
-  hostCommission: number;
-  hostEarning: number;
   spaceId: string;
   title: string;
   area: string;
@@ -199,19 +197,10 @@ export function parseQuote(value: unknown, start: string): AvailabilityQuote | n
   const quote = value.quote;
   const parkingFee = paise(quote.parkingFee);
   const driverFee = paise(quote.platformFee);
+  const gstAmount = paise(quote.gstAmount) ?? 0;
   const total = paise(quote.total);
-  const hostCommission = paise(quote.hostCommission);
-  const hostEarning = paise(quote.hostEarning);
   const durationMins = quote.durationMins;
-  if (
-    parkingFee == null ||
-    driverFee == null ||
-    total == null ||
-    hostCommission == null ||
-    hostEarning == null ||
-    typeof durationMins !== "number" ||
-    typeof value.available !== "boolean"
-  ) {
+  if (parkingFee == null || driverFee == null || total == null || typeof durationMins !== "number" || typeof value.available !== "boolean") {
     return null;
   }
   return {
@@ -221,9 +210,8 @@ export function parseQuote(value: unknown, start: string): AvailabilityQuote | n
     start,
     parkingFee,
     driverFee,
+    gstAmount,
     total,
-    hostCommission,
-    hostEarning,
     durationMins,
   };
 }
@@ -251,16 +239,15 @@ export function parseCreatedBooking(value: unknown): CreatedBooking | null {
   if (!isRecord(value) || typeof value.bookingId !== "string" || typeof value.bookingCode !== "string") return null;
   const parkingFee = paise(value.parkingFee);
   const driverFee = paise(value.platformFee);
+  const gstAmount = paise(value.gstAmount) ?? 0;
   const total = paise(value.total);
-  const hostCommission = paise(value.hostCommission);
-  const hostEarning = paise(value.hostEarning);
-  if (parkingFee == null || driverFee == null || total == null || hostCommission == null || hostEarning == null) return null;
+  if (parkingFee == null || driverFee == null || total == null) return null;
   return {
     bookingId: value.bookingId,
     bookingCode: value.bookingCode,
     status: text(value.status) || "PENDING",
     paymentStatus: text(value.paymentStatus) || "PAYMENT_PENDING",
-    breakdown: { parkingFee, driverFee, total, hostCommission, hostEarning, durationMins: 0 },
+    breakdown: { parkingFee, driverFee, gstAmount, total, durationMins: 0 },
   };
 }
 
@@ -310,10 +297,9 @@ function parseSummary(value: unknown): BookingSummary | null {
   if (typeof value.start !== "string" || typeof value.end !== "string") return null;
   const parkingFee = paise(value.baseAmount);
   const driverFee = paise(value.serviceFee);
+  const gstAmount = paise(value.gstAmount) ?? 0;
   const total = paise(value.totalAmount);
-  const hostCommission = paise(value.platformFee);
-  const hostEarning = paise(value.hostEarning);
-  if (parkingFee == null || driverFee == null || total == null || hostCommission == null || hostEarning == null) return null;
+  if (parkingFee == null || driverFee == null || total == null) return null;
   const space = isRecord(value.spaceId) ? value.spaceId : null;
   const image = space && Array.isArray(space.images) ? space.images.find((item) => isRecord(item) && typeof item.url === "string") : null;
   return {
@@ -328,9 +314,8 @@ function parseSummary(value: unknown): BookingSummary | null {
     expiresAt: typeof value.expiresAt === "string" ? value.expiresAt : null,
     parkingFee,
     driverFee,
+    gstAmount,
     total,
-    hostCommission,
-    hostEarning,
     spaceId: space && typeof space.id === "string" ? space.id : text(value.spaceId),
     title: space ? text(space.title) : "Parking",
     area: space ? [text(space.area), text(space.city)].filter(Boolean).join(", ") : "",

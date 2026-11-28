@@ -15,7 +15,7 @@ import { toast } from "@/components/ui/toaster";
 import { PriceBreakdown } from "@/components/price-breakdown";
 import {
   ALLOWED_DURATIONS_MINS, COMMON_RULES, LEVELS, LEVEL_LABELS,
-  PLATFORM_FEE_PCT, PROPERTY_TYPES, PROPERTY_TYPE_LABELS, SERVICE_FEE_PCT,
+  GST_ON_SERVICE_FEE_PCT, PLATFORM_FEE_PCT, PROPERTY_TYPES, PROPERTY_TYPE_LABELS, SERVICE_FEE_PCT,
 } from "@/lib/constants";
 import { acceptedImages } from "@/lib/image-upload";
 import { cn, formatDuration, formatINR } from "@/lib/utils";
@@ -753,8 +753,15 @@ export function ListingWizard({
                 <p className="mt-1 text-slate-600">2 hours = {formatINR(Math.round(price * 2 * 100))}</p>
                 <dl className="mt-3 space-y-1 text-slate-600">
                   <div className="flex justify-between">
-                    <dt>Driver pays (incl. {SERVICE_FEE_PCT}% platform fee)</dt>
-                    <dd>{formatINR(Math.round(price * 2 * 100 * (1 + SERVICE_FEE_PCT / 100)))}</dd>
+                    <dt>Driver pays (fee + GST on fee)</dt>
+                    <dd>
+                      {formatINR((() => {
+                        const parking = Math.round(price * 2 * 100);
+                        const fee = Math.round((parking * SERVICE_FEE_PCT) / 100);
+                        const gst = Math.round((fee * GST_ON_SERVICE_FEE_PCT) / 100);
+                        return parking + fee + gst;
+                      })())}
+                    </dd>
                   </div>
                   <div className="flex justify-between">
                     <dt>Host commission ({PLATFORM_FEE_PCT}%)</dt>
@@ -911,13 +918,21 @@ export function ListingWizard({
               </ul>
               <p className="mt-3 text-xs font-medium text-brand-700">Self-parking only. Your keys never leave your hand.</p>
               <div className="mt-4 max-w-xs rounded-xl bg-slate-50 p-4">
-                <PriceBreakdown
-                  pricePerHour={Math.round(price * 100)}
-                  durationMins={120}
-                  baseAmount={Math.round(price * 2 * 100)}
-                  serviceFee={Math.round(price * 2 * 100 * (SERVICE_FEE_PCT / 100))}
-                  totalAmount={Math.round(price * 2 * 100 * (1 + SERVICE_FEE_PCT / 100))}
-                />
+                {(() => {
+                  const parking = Math.round(price * 2 * 100);
+                  const fee = Math.round((parking * SERVICE_FEE_PCT) / 100);
+                  const gst = Math.round((fee * GST_ON_SERVICE_FEE_PCT) / 100);
+                  return (
+                    <PriceBreakdown
+                      pricePerHour={Math.round(price * 100)}
+                      durationMins={120}
+                      baseAmount={parking}
+                      serviceFee={fee}
+                      gstAmount={gst}
+                      totalAmount={parking + fee + gst}
+                    />
+                  );
+                })()}
               </div>
             </div>
           </div>

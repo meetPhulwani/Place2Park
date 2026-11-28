@@ -26,6 +26,7 @@ export interface PaymentRecord {
   bookingStatus: string;
   parkingFee: number;
   serviceFee: number;
+  gstAmount: number;
   totalAmount: number;
   start: string;
 }
@@ -100,6 +101,7 @@ export function parsePayments(value: unknown): PaymentRecord[] {
       bookingStatus: text(payment.bookingStatus),
       parkingFee: typeof payment.parkingFee === "number" ? payment.parkingFee : 0,
       serviceFee: typeof payment.serviceFee === "number" ? payment.serviceFee : 0,
+      gstAmount: typeof payment.gstAmount === "number" ? payment.gstAmount : 0,
       totalAmount: typeof payment.totalAmount === "number" ? payment.totalAmount : 0,
       start: text(payment.start),
     }];

@@ -125,6 +125,7 @@ export interface Booking {
   parkingFee?: number;
   bookingCode?: string;
   serviceFee: number;
+  gstAmount?: number;
   totalAmount: number;
   platformFee: number;
   hostEarning: number;

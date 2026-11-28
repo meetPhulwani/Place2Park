@@ -20,7 +20,7 @@ export default function PaymentsScreen() {
         const title = [payment.spaceTitle || "Parking", payment.bookingCode].filter(Boolean).join(" · ");
         const statusLine = [formatInr(payment.amount), payment.status, payment.refundStatus ? `Refund ${payment.refundStatus}` : null].filter(Boolean).join(" · ");
         const receipt = payment.receiptEligible
-          ? `Receipt · parking ${formatInr(payment.parkingFee)} · service fee ${formatInr(payment.serviceFee)} · paid ${formatInr(payment.totalAmount)}${payment.start ? ` · ${payment.start}` : ""}`
+          ? `Receipt · parking ${formatInr(payment.parkingFee)} · platform fee ${formatInr(payment.serviceFee)} · GST ${formatInr(payment.gstAmount)} · paid ${formatInr(payment.totalAmount)}${payment.start ? ` · ${payment.start}` : ""}`
           : "Receipt not available";
         return <TextCard key={payment.id} title={title} body={`${statusLine}\n${receipt}`} />;
       })}

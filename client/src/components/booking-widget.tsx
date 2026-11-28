@@ -7,7 +7,7 @@ import { api, errorMessage } from "@/services/api";
 import { Button } from "./ui/button";
 import { Label, Select, Input, FieldError } from "./ui/input";
 import { PriceBreakdown } from "./price-breakdown";
-import { ALLOWED_DURATIONS_MINS, SERVICE_FEE_PCT, FREE_CANCEL_BEFORE_MINS } from "@/lib/constants";
+import { ALLOWED_DURATIONS_MINS, FREE_CANCEL_BEFORE_MINS, GST_ON_SERVICE_FEE_PCT, SERVICE_FEE_PCT } from "@/lib/constants";
 import {
   formatDuration, formatINR, formatTime, nextHalfHour, toDateInputValue, toTimeInputValue,
 } from "@/lib/utils";
@@ -59,9 +59,11 @@ export function BookingWidget({
   // Display-only estimate; the server recomputes authoritative amounts.
   const estimateBase = Math.round((pricePerHour * duration) / 60);
   const estimateFee = Math.round((estimateBase * SERVICE_FEE_PCT) / 100);
+  const estimateGst = Math.round((estimateFee * GST_ON_SERVICE_FEE_PCT) / 100);
   const [quote, setQuote] = React.useState<{
     parkingFee: number;
     platformFee: number;
+    gstAmount: number;
     total: number;
     available: boolean;
     message: string | null;
@@ -71,7 +73,8 @@ export function BookingWidget({
   const end = new Date(start.getTime() + duration * 60000);
   const baseAmount = quote?.parkingFee ?? estimateBase;
   const serviceFee = quote?.platformFee ?? estimateFee;
-  const totalAmount = quote?.total ?? estimateBase + estimateFee;
+  const gstAmount = quote?.gstAmount ?? estimateGst;
+  const totalAmount = quote?.total ?? estimateBase + estimateFee + estimateGst;
 
   React.useEffect(() => {
     if (Number.isNaN(start.getTime())) return;
@@ -84,11 +87,12 @@ export function BookingWidget({
           const d = data.data as {
             available: boolean;
             message: string | null;
-            quote: { parkingFee: number; platformFee: number; total: number };
+            quote: { parkingFee: number; platformFee: number; gstAmount?: number; total: number };
           };
           setQuote({
             parkingFee: d.quote.parkingFee,
             platformFee: d.quote.platformFee,
+            gstAmount: typeof d.quote.gstAmount === "number" ? d.quote.gstAmount : Math.round((d.quote.platformFee * GST_ON_SERVICE_FEE_PCT) / 100),
             total: d.quote.total,
             available: d.available,
             message: d.message,
@@ -225,6 +229,7 @@ export function BookingWidget({
           durationMins={duration}
           baseAmount={baseAmount}
           serviceFee={serviceFee}
+          gstAmount={gstAmount}
           totalAmount={totalAmount}
         />
       </div>

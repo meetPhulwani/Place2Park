@@ -22,6 +22,8 @@ const bookingSchema = new Schema(
     // Money (paise) — computed server-side only.
     baseAmount: { type: Number, required: true },
     serviceFee: { type: Number, required: true },
+    /** GST on serviceFee only. Historical bookings without this field read as 0. */
+    gstAmount: { type: Number, default: 0 },
     totalAmount: { type: Number, required: true },
     platformFee: { type: Number, required: true },
     hostEarning: { type: Number, required: true },

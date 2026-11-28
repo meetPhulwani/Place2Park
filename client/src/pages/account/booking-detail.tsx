@@ -223,6 +223,7 @@ export default function BookingDetailPage() {
               durationMins={booking.durationMins}
               baseAmount={booking.baseAmount}
               serviceFee={booking.serviceFee}
+              gstAmount={booking.gstAmount ?? 0}
               totalAmount={booking.totalAmount}
             />
             <div className="flex items-center justify-between rounded-xl bg-slate-50 px-4 py-3 text-sm">
