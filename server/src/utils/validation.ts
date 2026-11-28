@@ -234,9 +234,16 @@ export const verifiedFlagSchema = z.object({
   verified: z.boolean(),
 }).strict();
 
-export const moderationSchema = z.object({
-  action: z.enum(["approve", "reject", "hide", "unhide"]),
-}).strict();
+export const moderationSchema = z
+  .object({
+    action: z.enum(["approve", "reject", "hide", "unhide"]),
+    reason: z.string().trim().max(500).optional(),
+  })
+  .strict()
+  .refine((d) => d.action !== "reject" || Boolean(d.reason && d.reason.trim().length >= 3), {
+    message: "Enter a rejection reason.",
+    path: ["reason"],
+  });
 
 export const resolveReportSchema = z.object({
   action: z.enum(["resolve", "dismiss"]),
@@ -333,6 +340,13 @@ export const listingSchema = z
       .max(90)
       .default([]),
     publish: z.boolean().default(false),
+    // Host clients must not set these; they are stripped and ignored if present.
+    status: z.never().optional(),
+    verified: z.never().optional(),
+    rejectionReason: z.never().optional(),
+    reviewedAt: z.never().optional(),
+    reviewedByAdminId: z.never().optional(),
+    reviewedByAdminEmail: z.never().optional(),
   })
   .refine((d) => d.minDurationMins <= d.maxDurationMins, {
     message: "Minimum duration can't exceed maximum",
@@ -341,6 +355,10 @@ export const listingSchema = z
   .refine((d) => !d.publish || d.selfParkingConfirmed, {
     message: "Confirm that drivers park their own vehicles and you will not request keys.",
     path: ["selfParkingConfirmed"],
+  })
+  .refine((d) => !d.publish || d.images.length >= 1, {
+    message: "Add at least one photo before submitting for verification.",
+    path: ["images"],
   });
 
 const payoutAccountFields = {

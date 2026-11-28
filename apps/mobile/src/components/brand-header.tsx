@@ -49,18 +49,30 @@ export function BrandHeader() {
   );
 
   if (Platform.OS === "android" && drawer) {
+    const menu = (
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel="Open menu"
+        hitSlop={8}
+        onPress={drawer.openDrawer}
+        style={({ pressed }) => [styles.menuButton, pressed ? styles.pressed : null]}
+      >
+        <Menu color={colors.charcoal} size={24} strokeWidth={2} />
+      </Pressable>
+    );
+    // Host: menu top-right. Seeker: menu top-left (unchanged seeker layout).
+    if (provider) {
+      return (
+        <View style={styles.androidRow}>
+          <View style={styles.androidWordmark}>{wordmark}</View>
+          {menu}
+        </View>
+      );
+    }
     return (
-      <View style={styles.androidRow}>
+      <View style={[styles.androidRow, styles.seekerRow]}>
+        {menu}
         <View style={styles.androidWordmark}>{wordmark}</View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Open menu"
-          hitSlop={8}
-          onPress={drawer.openDrawer}
-          style={({ pressed }) => [styles.menuButton, pressed ? styles.pressed : null]}
-        >
-          <Menu color={colors.charcoal} size={24} strokeWidth={2} />
-        </Pressable>
       </View>
     );
   }
@@ -86,6 +98,10 @@ const styles = StyleSheet.create({
     justifyContent: "space-between",
     alignSelf: "stretch",
     marginBottom: layout.tight,
+  },
+  seekerRow: {
+    justifyContent: "flex-start",
+    gap: layout.tight,
   },
   androidWordmark: {
     flex: 1,

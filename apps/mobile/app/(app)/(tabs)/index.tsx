@@ -187,6 +187,11 @@ export default function ExploreScreen() {
     setFilterDraft(filters);
   }
 
+  function clearDestination() {
+    setDestination(null);
+    setSelectedId(null);
+  }
+
   function openFilters() {
     if (filtersOpen) {
       setFiltersOpen(false);
@@ -234,7 +239,11 @@ export default function ExploreScreen() {
       <BrandHeader />
       <Text style={styles.greeting}>{greeting(name, new Date().getHours())}</Text>
       <Text style={styles.place}>{placeLabel}</Text>
-      <ExploreSearch selectedLabel={destinationChosen ? destination!.label : ""} onSelectPlace={selectDestination} />
+      <ExploreSearch
+        selectedLabel={destinationChosen ? destination!.label : ""}
+        onSelectPlace={selectDestination}
+        onClearPlace={clearDestination}
+      />
 
       {!destinationChosen ? (
         <View style={styles.row}>

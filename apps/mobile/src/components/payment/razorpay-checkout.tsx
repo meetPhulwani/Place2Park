@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { Linking, Modal, StyleSheet, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { PaymentOrder } from "../../lib/payments";
 import { buildCheckoutOptions, type CheckoutPrefill } from "../../lib/razorpay-checkout-options";
@@ -54,6 +55,7 @@ export function RazorpayCheckout({
   onEvent: (event: CheckoutEvent) => void;
 }) {
   const closed = useRef(false);
+  const insets = useSafeAreaInsets();
 
   function emit(event: CheckoutEvent) {
     if (closed.current) return;
@@ -88,9 +90,9 @@ export function RazorpayCheckout({
   }
 
   return (
-    <Modal animationType="slide" onRequestClose={() => emit({ type: "dismissed" })}>
-      <View style={styles.fill}>
-        <View style={styles.banner}>
+    <Modal animationType="slide" onRequestClose={() => emit({ type: "dismissed" })} statusBarTranslucent>
+      <View style={[styles.fill, { paddingBottom: insets.bottom }]}>
+        <View style={[styles.banner, { paddingTop: insets.top + layout.gap }]}>
           <Text style={styles.bannerTitle}>Complete payment</Text>
           <Text style={styles.bannerMeta}>
             {formatInr(order.amount)} · {statusLabel}
@@ -124,7 +126,6 @@ const styles = StyleSheet.create({
   fill: { flex: 1, backgroundColor: colors.white },
   banner: {
     paddingHorizontal: layout.screen,
-    paddingTop: layout.gap,
     paddingBottom: 12,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,

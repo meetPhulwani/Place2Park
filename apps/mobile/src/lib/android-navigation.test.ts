@@ -60,6 +60,51 @@ describe("platform navigation split", () => {
     assert.match(header, /Platform\.OS === "android"/);
     assert.match(header, /Open menu/);
     assert.match(header, /useAndroidDrawer/);
+    assert.match(header, /drawer\.openDrawer/);
+    assert.match(header, /Host: menu top-right/);
+    assert.match(header, /Seeker: menu top-left/);
+    assert.match(header, /if \(provider\)/);
+    assert.match(header, /styles\.seekerRow/);
+  });
+
+  it("wraps the root layout in SafeAreaProvider for Android system bars", () => {
+    const root = readFileSync(new URL("../../app/_layout.tsx", import.meta.url), "utf8");
+    assert.match(root, /SafeAreaProvider/);
+    assert.match(root, /react-native-safe-area-context/);
+    assert.match(root, /StatusBar style="dark"/);
+    assert.doesNotMatch(root, /edgeToEdgeEnabled/);
+  });
+
+  it("keeps BrandHeader on Host stack screens and omits the Tools dashboard section", () => {
+    for (const relative of [
+      "index.tsx",
+      "listings.tsx",
+      "bookings.tsx",
+      "earnings.tsx",
+      "calendar.tsx",
+      "listing-form.tsx",
+      "booking/[id].tsx",
+    ]) {
+      const source = readFileSync(new URL(`../../app/(app)/host/${relative}`, import.meta.url), "utf8");
+      assert.match(source, /BrandHeader/);
+    }
+    const dashboard = readFileSync(new URL("../../app/(app)/host/index.tsx", import.meta.url), "utf8");
+    assert.doesNotMatch(dashboard, /Tools/);
+    assert.doesNotMatch(dashboard, /Calendar/);
+    assert.doesNotMatch(dashboard, /listing-form/);
+  });
+
+  it("submits completed host listings with Verify and Publish instead of draft-by-default", () => {
+    const form = readFileSync(new URL("../../app/(app)/host/listing-form.tsx", import.meta.url), "utf8");
+    assert.match(form, /Verify and Publish/);
+    assert.match(form, /Save as draft/);
+    assert.match(form, /Pending Verification/);
+    assert.match(form, /submit\(true\)/);
+    assert.match(form, /submit\(false\)/);
+    assert.match(form, /publish,/);
+    assert.doesNotMatch(form, /Save listing/);
+    assert.doesNotMatch(form, /Save the Parking/);
+    assert.doesNotMatch(form, /setPublish/);
   });
 
   it("maps iOS provider tabs to existing host routes without a Reviews tab", () => {

@@ -2,10 +2,15 @@ export const colors = {
   blue: "#1554B5",
   lime: "#C6FF00",
   white: "#FFFFFF",
+  black: "#000000",
   soft: "#F5F7FA",
   charcoal: "#171C26",
+  /** Primary (Elite Blue) button pressed / active fill. */
+  bluePressed: "#0F3F8A",
   muted: "#667085",
   border: "#E6EAF0",
+  /** Disabled control fill. */
+  disabled: "#E8EBEF",
   midnight: "#171C26",
   ink: "#171C26",
   line: "#E6EAF0",

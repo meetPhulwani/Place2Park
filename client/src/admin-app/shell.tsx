@@ -91,6 +91,7 @@ function roleLabel(role: string) {
 function pageTitle(pathname: string) {
   if (titles[pathname]) return titles[pathname];
   if (pathname.startsWith("/support/")) return "Support case";
+  if (/^\/listings\/[a-fA-F0-9]{24}$/.test(pathname)) return "Review listing";
   return "Admin Console";
 }
 

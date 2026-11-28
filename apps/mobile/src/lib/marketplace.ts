@@ -53,6 +53,26 @@ export interface HostListing {
   city: string;
   pricePerHour: number;
   upcomingBookings: number;
+  rejectionReason: string;
+}
+
+/** Host-facing labels for existing SPACE_STATUSES (backend enum). */
+export function listingStatusLabel(status: string) {
+  if (status === "PENDING_REVIEW") return "Pending Verification";
+  if (status === "VERIFIED" || status === "ACTIVE") return "Published";
+  if (status === "DRAFT") return "Draft";
+  if (status === "REJECTED") return "Rejected";
+  if (status === "PAUSED") return "Paused";
+  if (status === "HIDDEN") return "Hidden";
+  return status || "Unknown";
+}
+
+/** Prefer the Super Admin rejection reason when present. */
+export function listingRejectionMessage(status: string, reason?: string | null) {
+  if (status !== "REJECTED") return null;
+  const detail = typeof reason === "string" ? reason.trim() : "";
+  if (detail) return detail;
+  return "This listing was not approved. Review the details and resubmit for verification.";
 }
 
 export function parseHostListings(value: unknown): HostListing[] {
@@ -68,6 +88,7 @@ export function parseHostListings(value: unknown): HostListing[] {
       city: text(row.city),
       pricePerHour: money(row.pricePerHour),
       upcomingBookings: money(row.upcomingBookings),
+      rejectionReason: text(row.rejectionReason),
     }];
   });
 }

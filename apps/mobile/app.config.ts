@@ -68,6 +68,9 @@ export default ({ config }: ConfigContext): ExpoConfig => {
         {
           android: {
             usesCleartextTraffic: !releaseBuild,
+            // Expo SDK 58 / RN 0.88: edge-to-edge is mandatory on Android 16+ and
+            // `android.edgeToEdgeEnabled` was removed. Do not reintroduce that flag.
+            // System bar overlap is handled in JS via SafeAreaProvider + insets.
             // react-native-maps pulls WorkManager 2.9.1 / Room 2.5.0. SDK 58 R8 full mode
             // strips their reflective no-arg constructors and crashes at WorkManagerInitializer.
             extraProguardRules: ANDROID_WORKMANAGER_R8_KEEP_RULES,

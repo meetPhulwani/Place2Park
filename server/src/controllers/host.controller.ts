@@ -172,12 +172,16 @@ export async function updateListing(req: AuthedRequest, res: Response) {
     publicId: img.publicId || undefined,
   }));
   Object.assign(space, listingDataFromInput(input));
+  // Never trust client verification flags — status/verified come only from resolvePublishState / moderation.
+  const { clearModerationForResubmit } = await import("../services/listings.js");
   const reviewState = await resolvePublishState(true, env.NODE_ENV);
   if (input.publish && ["DRAFT", "REJECTED", "PENDING_REVIEW"].includes(space.status)) {
-    Object.assign(space, reviewState);
+    Object.assign(space, reviewState, clearModerationForResubmit());
   } else if (reviewState.status === "PENDING_REVIEW" && ["VERIFIED", "ACTIVE"].includes(space.status)) {
+    // Material edits to a live listing return it to Super Admin review.
     space.status = "PENDING_REVIEW";
     space.verified = false;
+    Object.assign(space, clearModerationForResubmit());
   }
   await persistListingImages(previous, space.images as { url: string; publicId?: string }[], async () => {
     await space.save();
@@ -196,7 +200,8 @@ export async function setListingStatus(req: AuthedRequest, res: Response) {
     );
   }
   else if (action === "submit" && ["DRAFT", "REJECTED"].includes(space.status)) {
-    Object.assign(space, await resolvePublishState(true, env.NODE_ENV));
+    const { clearModerationForResubmit } = await import("../services/listings.js");
+    Object.assign(space, await resolvePublishState(true, env.NODE_ENV), clearModerationForResubmit());
   }
   else if (action === "delete") {
     const hasUpcoming = await Booking.exists({

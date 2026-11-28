@@ -8,6 +8,7 @@ import { Inter_700Bold } from "@expo-google-fonts/inter/700Bold";
 import { BricolageGrotesque_800ExtraBold } from "@expo-google-fonts/bricolage-grotesque/800ExtraBold";
 import { SplashScreen, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import { SafeAreaProvider } from "react-native-safe-area-context";
 import { BrandIntro, shouldPlayBrandIntro } from "../src/components/brand-intro";
 import { Splash } from "../src/components/splash";
 import { colors } from "../src/constants/theme";
@@ -41,14 +42,16 @@ export default function RootLayout() {
   if (!ready) return <Splash />;
 
   return (
-    <QueryProvider>
-      <AuthProvider>
-        <View style={{ flex: 1 }}>
-          <StatusBar style="dark" />
-          <Stack screenOptions={{ headerShown: false, animation: "slide_from_right", contentStyle: { backgroundColor: colors.white } }} />
-          {introVisible ? <BrandIntro onDone={finishIntro} /> : null}
-        </View>
-      </AuthProvider>
-    </QueryProvider>
+    <SafeAreaProvider>
+      <QueryProvider>
+        <AuthProvider>
+          <View style={{ flex: 1 }}>
+            <StatusBar style="dark" />
+            <Stack screenOptions={{ headerShown: false, animation: "slide_from_right", contentStyle: { backgroundColor: colors.white } }} />
+            {introVisible ? <BrandIntro onDone={finishIntro} /> : null}
+          </View>
+        </AuthProvider>
+      </QueryProvider>
+    </SafeAreaProvider>
   );
 }

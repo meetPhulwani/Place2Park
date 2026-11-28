@@ -2,6 +2,7 @@ import type { Response } from "express";
 import { Booking, HostPayout, ParkingSpace, Payment, Report, Review, User } from "../models/index.js";
 import { adminDirectoryPayoutFlags } from "../models/User.js";
 import type { AuthedRequest } from "../middleware/auth.js";
+import type { ConsoleRequest } from "../middleware/console-auth.js";
 import { ApiError } from "../middleware/error.js";
 import { notify } from "../services/notify.js";
 import { sendSmtpTestMessage } from "../services/email.js";
@@ -105,19 +106,63 @@ export async function listListings(req: AuthedRequest, res: Response) {
   });
 }
 
+/** Full listing payload for Super Admin / console review (includes pending & rejected). */
+export async function getListing(req: AuthedRequest, res: Response) {
+  const id = String(req.params.id || "");
+  if (!/^[a-fA-F0-9]{24}$/.test(id)) throw new ApiError(400, "Invalid listing id.");
+  const space = await ParkingSpace.findById(id).populate("hostId", "name email phone hostVerified status role");
+  if (!space) throw new ApiError(404, "Listing not found.");
+  const openReports = await Report.countDocuments({ spaceId: space._id, status: "OPEN" });
+  res.json({
+    success: true,
+    data: {
+      listing: {
+        ...space.toJSON(),
+        openReports,
+      },
+    },
+  });
+}
+
 export async function moderateListing(req: AuthedRequest, res: Response) {
-  if (req.userRole !== "ADMIN") throw new ApiError(403, "You don't have access to this.");
-  const { action } = req.body as { action: "approve" | "reject" | "hide" | "unhide" };
+  const consoleReq = req as ConsoleRequest;
+  const adminAccount = consoleReq.adminAccount;
+  if (!adminAccount) {
+    // Marketplace User.role=ADMIN must not approve listings — only console AdminAccounts.
+    throw new ApiError(403, "You don't have access to this.");
+  }
+  const { action, reason } = req.body as {
+    action: "approve" | "reject" | "hide" | "unhide";
+    reason?: string;
+  };
+  if ((action === "approve" || action === "reject") && adminAccount.role !== "SUPER_ADMIN") {
+    throw new ApiError(403, "Only a Super Admin can approve or reject listings.");
+  }
   const space = await ParkingSpace.findById(req.params.id);
   if (!space) throw new ApiError(404, "Listing not found.");
-  Object.assign(space, applyListingModeration(action));
+  if (action === "approve" && space.status !== "PENDING_REVIEW" && space.status !== "REJECTED") {
+    throw new ApiError(400, "Only pending or rejected listings can be approved.");
+  }
+  if (action === "reject" && space.status !== "PENDING_REVIEW") {
+    throw new ApiError(400, "Only pending listings can be rejected.");
+  }
+  Object.assign(
+    space,
+    applyListingModeration(action, {
+      reason,
+      adminId: adminAccount.id,
+      adminEmail: adminAccount.email,
+    })
+  );
   await space.save();
   if (action === "approve")
     await notify(String(space.hostId), "LISTING_APPROVED", "Listing approved 🎉",
-      `"${space.title}" is now live and bookable on Parkly.`, { spaceId: String(space._id) });
+      `"${space.title}" is now live and bookable on Place2Park.`, { spaceId: String(space._id) });
   else if (action === "reject")
     await notify(String(space.hostId), "LISTING_REJECTED", "Listing needs changes",
-      `"${space.title}" was not approved. Review the details and resubmit.`, { spaceId: String(space._id) });
+      `"${space.title}" was not approved. ${reason?.trim() || "Review the details and resubmit."}`, {
+        spaceId: String(space._id),
+      });
   res.json({ success: true, data: { listing: space.toJSON() } });
 }
 

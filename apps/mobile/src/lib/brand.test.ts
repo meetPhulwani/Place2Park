@@ -31,4 +31,18 @@ describe("Place2Park lockup", () => {
     const splash = readFileSync(new URL("../components/splash.tsx", import.meta.url), "utf8");
     assert.match(splash, /Logo variant="mark"/);
   });
+
+  it("uses Elite Blue primary buttons for Continue and other main actions", () => {
+    const theme = readFileSync(new URL("../constants/theme.ts", import.meta.url), "utf8");
+    assert.match(theme, /blue: "#1554B5"/);
+    assert.match(theme, /bluePressed: "#0F3F8A"/);
+    assert.match(theme, /disabled: "#E8EBEF"/);
+    const button = readFileSync(new URL("../components/button.tsx", import.meta.url), "utf8");
+    assert.match(button, /primary: \{ backgroundColor: colors\.blue \}/);
+    assert.match(button, /primaryPressed: \{ backgroundColor: colors\.bluePressed \}/);
+    assert.match(button, /primaryInactive: \{ backgroundColor: colors\.disabled \}/);
+    assert.match(button, /primaryLabel: \{ color: colors\.white \}/);
+    assert.match(button, /dangerLabel: \{ color: colors\.danger \}/);
+    assert.doesNotMatch(button, /primary: \{ backgroundColor: colors\.black \}/);
+  });
 });

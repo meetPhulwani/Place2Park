@@ -25,9 +25,10 @@ export function Screen({
 }) {
   const insets = useSafeAreaInsets();
   const needsTabClearance = tabInset && Platform.OS === "ios";
+  // Android uses system/gesture bar insets; iOS floating pill needs extra clearance when tabInset is set.
   const bottomPad = needsTabClearance
     ? tabBarClearance(insets.bottom) + layout.tabBarContentGap
-    : insets.bottom + layout.gap;
+    : Math.max(insets.bottom, Platform.OS === "android" ? layout.tight : 0) + layout.gap;
   if (scroll) {
     return (
       <ScrollView
@@ -112,9 +113,9 @@ export function ErrorState({ message, onRetry }: { message: string; onRetry?: ()
 export function Sheet({ visible, title, onClose, children }: { visible: boolean; title: string; onClose: () => void; children: ReactNode }) {
   const insets = useSafeAreaInsets();
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose}>
+    <Modal visible={visible} animationType="slide" transparent onRequestClose={onClose} statusBarTranslucent>
       <Pressable style={styles.backdrop} onPress={onClose} accessibilityLabel="Close" />
-      <View style={[styles.sheet, { paddingBottom: insets.bottom + layout.gap, maxHeight: "88%" }]}>
+      <View style={[styles.sheet, { paddingBottom: Math.max(insets.bottom, layout.gap) + layout.gap, maxHeight: "88%" }]}>
         <View style={styles.handle} />
         <Text style={type.section}>{title}</Text>
         <ScrollView keyboardShouldPersistTaps="handled" bounces={false} contentContainerStyle={styles.sheetBody}>

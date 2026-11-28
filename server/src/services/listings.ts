@@ -11,12 +11,18 @@ export type ListingModerationAction = "approve" | "reject" | "hide" | "unhide";
 export type ListingModerationPatch = {
   status: "VERIFIED" | "REJECTED" | "HIDDEN";
   verified?: boolean;
+  rejectionReason?: string;
+  reviewedAt?: Date | null;
+  reviewedByAdminId?: string;
+  reviewedByAdminEmail?: string;
 };
 
-/** Production listings wait for admin review unless an administrator turns that requirement off. */
-export function statusOnPublish(nodeEnv = env.NODE_ENV, requireReview?: boolean): ListingPublishState {
-  const review = requireReview === undefined ? nodeEnv === "production" : requireReview;
-  if (review) return { status: "PENDING_REVIEW", verified: false };
+/**
+ * Host publish always enters admin review unless an administrator explicitly disables
+ * listingsRequireReview in platform settings. NODE_ENV alone must never auto-verify.
+ */
+export function statusOnPublish(_nodeEnv = env.NODE_ENV, requireReview = true): ListingPublishState {
+  if (requireReview) return { status: "PENDING_REVIEW", verified: false };
   return { status: "VERIFIED", verified: true };
 }
 
@@ -24,23 +30,68 @@ export async function resolvePublishState(publish: boolean, nodeEnv = env.NODE_E
   if (!publish) return { status: "DRAFT", verified: false };
   const { PlatformSetting } = await import("../models/PlatformSetting.js");
   const row = await PlatformSetting.findOne({ key: "platform" }).select("listingsRequireReview").lean();
-  if (!row) return statusOnPublish(nodeEnv);
+  // Missing setting → require review (safe default). Only an explicit false opts out.
+  if (!row) return statusOnPublish(nodeEnv, true);
   return statusOnPublish(nodeEnv, row.listingsRequireReview !== false);
 }
 
+/** Sync helper for tests / callers without DB: publish always means pending review. */
 export function listingCreateState(publish: boolean, nodeEnv = env.NODE_ENV): ListingPublishState {
   if (!publish) return { status: "DRAFT", verified: false };
-  return statusOnPublish(nodeEnv);
+  return statusOnPublish(nodeEnv, true);
 }
 
-export function applyListingModeration(action: string): ListingModerationPatch {
-  const map: Record<ListingModerationAction, ListingModerationPatch> = {
-    approve: { status: "VERIFIED", verified: true },
-    reject: { status: "REJECTED", verified: false },
-    hide: { status: "HIDDEN" },
-    unhide: { status: "VERIFIED", verified: true },
+export function applyListingModeration(
+  action: string,
+  opts: { reason?: string; adminId?: string; adminEmail?: string } = {}
+): ListingModerationPatch {
+  const reviewedAt = new Date();
+  const reviewer = {
+    reviewedAt,
+    reviewedByAdminId: opts.adminId ?? "",
+    reviewedByAdminEmail: opts.adminEmail ?? "",
   };
-  const patch = map[action as ListingModerationAction];
-  if (!patch) throw new ApiError(400, "Invalid action.");
-  return patch;
+  if (action === "approve") {
+    return {
+      status: "VERIFIED",
+      verified: true,
+      rejectionReason: "",
+      ...reviewer,
+    };
+  }
+  if (action === "reject") {
+    const reason = (opts.reason ?? "").trim();
+    if (reason.length < 3) throw new ApiError(400, "Enter a rejection reason.");
+    return {
+      status: "REJECTED",
+      verified: false,
+      rejectionReason: reason.slice(0, 500),
+      ...reviewer,
+    };
+  }
+  if (action === "hide") {
+    return { status: "HIDDEN", verified: false };
+  }
+  if (action === "unhide") {
+    return {
+      status: "VERIFIED",
+      verified: true,
+      rejectionReason: "",
+      ...reviewer,
+    };
+  }
+  throw new ApiError(400, "Invalid action.");
+}
+
+/** Clear prior moderation notes when a host resubmits for review. */
+export function clearModerationForResubmit(): Pick<
+  ListingModerationPatch,
+  "rejectionReason" | "reviewedAt" | "reviewedByAdminId" | "reviewedByAdminEmail"
+> {
+  return {
+    rejectionReason: "",
+    reviewedAt: null,
+    reviewedByAdminId: "",
+    reviewedByAdminEmail: "",
+  };
 }

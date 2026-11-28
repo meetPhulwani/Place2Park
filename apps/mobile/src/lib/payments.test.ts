@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { parsePaymentOrder, parsePaymentVerification, verificationMessage, verificationOutcome } from "./payments.js";
 
@@ -25,5 +26,21 @@ describe("payment verification", () => {
     assert.match(verificationMessage("refunded"), /could not be confirmed/);
     const paid = parsePaymentVerification({ bookingId: "1", refunded: false, refundStatus: null, alreadyPaid: false });
     assert.equal(paid && verificationOutcome(paid), "confirmed");
+  });
+
+  it("shows PayButton success only after verifyPayment and navigates once to booking details", () => {
+    const source = readFileSync(new URL("../components/payment/pay-button.tsx", import.meta.url), "utf8");
+    assert.match(source, /verifyPayment/);
+    assert.match(source, /setShowSuccessScreen\(true\)/);
+    assert.match(source, /SUCCESS_AUTO_NAV_MS = 3000/);
+    assert.match(source, /navigated\.current/);
+    assert.match(source, /clearTimeout\(timer\)/);
+    assert.match(source, /pathname: "\/\(app\)\/booking\/\[id\]"/);
+    assert.match(source, /label="Done"/);
+    assert.match(source, /label="Try again"/);
+    assert.match(source, /outcome === "refunded"/);
+    const successAssign = source.indexOf("setShowSuccessScreen(true)");
+    const verifyCall = source.indexOf("verifyPayment(");
+    assert.ok(verifyCall >= 0 && successAssign > verifyCall, "success UI must open only after verifyPayment");
   });
 });

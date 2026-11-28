@@ -1,6 +1,13 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { parseHostEarnings, parseNotifications, parsePendingReviews, parseSupportCase } from "./marketplace.js";
+import {
+  listingRejectionMessage,
+  listingStatusLabel,
+  parseHostEarnings,
+  parseNotifications,
+  parsePendingReviews,
+  parseSupportCase,
+} from "./marketplace.js";
 
 describe("host earnings", () => {
   it("reads server totals and hides nothing that was not returned", () => {
@@ -60,5 +67,18 @@ describe("pending reviews", () => {
     });
     assert.equal(pending.skipsRemaining, 2);
     assert.equal(pending.requests[0]?.bookingId, "b1");
+  });
+});
+
+describe("listing status labels", () => {
+  it("maps backend statuses for host-facing copy", () => {
+    assert.equal(listingStatusLabel("PENDING_REVIEW"), "Pending Verification");
+    assert.equal(listingStatusLabel("VERIFIED"), "Published");
+    assert.equal(listingStatusLabel("ACTIVE"), "Published");
+    assert.equal(listingStatusLabel("DRAFT"), "Draft");
+    assert.equal(listingStatusLabel("REJECTED"), "Rejected");
+    assert.match(listingRejectionMessage("REJECTED") ?? "", /not approved/);
+    assert.equal(listingRejectionMessage("REJECTED", "Blurry photos"), "Blurry photos");
+    assert.equal(listingRejectionMessage("PENDING_REVIEW"), null);
   });
 });

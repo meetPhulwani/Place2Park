@@ -85,6 +85,7 @@ r.get("/users/:id/consent", requirePermission("users.read"), a(admin.userConsent
 r.post("/users/:id/status", requirePermission("users.status"), audited("user.status"), validate(userStatusSchema), a(admin.setUserStatus));
 r.post("/users/:id/verify-host", requirePermission("hosts.verify"), audited("host.verify"), validate(verifiedFlagSchema), a(admin.setHostVerified));
 r.get("/listings", requirePermission("listings.read"), a(admin.listListings));
+r.get("/listings/:id", requirePermission("listings.read"), a(admin.getListing));
 r.post("/listings/:id/moderate", requirePermission("listings.moderate"), audited("listing.moderate"), validate(moderationSchema), a(admin.moderateListing));
 r.get("/bookings", requirePermission("bookings.read"), a(admin.listBookings));
 r.post("/bookings/:id/cancel", requirePermission("bookings.cancel"), requireRecentAuth, audited("booking.cancel"), a(async (req, res) => {

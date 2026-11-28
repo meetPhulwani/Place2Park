@@ -159,8 +159,10 @@ describe("stored security records", { concurrency: 1 }, () => {
   });
 
   it("makes review and the public banner do something", async () => {
+    assert.equal((await resolvePublishState(true, "development")).status, "PENDING_REVIEW");
+    await PlatformSetting.create({ key: "platform", listingsRequireReview: false, maintenanceBanner: "<b>Hello</b> drivers" });
     assert.equal((await resolvePublishState(true, "development")).status, "VERIFIED");
-    await PlatformSetting.create({ key: "platform", listingsRequireReview: true, maintenanceBanner: "<b>Hello</b> drivers" });
+    await PlatformSetting.updateOne({ key: "platform" }, { $set: { listingsRequireReview: true } });
     assert.equal((await resolvePublishState(true, "development")).status, "PENDING_REVIEW");
     const app = createApp();
     const server = http.createServer(app);

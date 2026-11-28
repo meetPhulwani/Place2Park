@@ -5,7 +5,6 @@ import { useQuery } from "@tanstack/react-query";
 import Clock from "lucide-react-native/icons/clock";
 import { fetchPlaceDetails, suggestPlaces } from "../../src/api/parking";
 import { Field } from "../../src/components/field";
-import { Button } from "../../src/components/button";
 import { Header, Screen, SectionHeader } from "../../src/components/seeker/ui";
 import { colors, fonts, layout } from "../../src/constants/theme";
 import type { ExplorePlace } from "../../src/lib/explore-location";
@@ -102,17 +101,18 @@ export default function SearchScreen() {
   return (
     <Screen scroll>
       <Header title="Find parking" subtitle="Search a place, landmark, hospital, mall, station, or address." onBack={() => router.back()} />
-      <Field label="Where" value={text} onChangeText={setText} autoCapitalize="words" autoCorrect={false} placeholder="Shivaji Park, Dadar" />
-      <View style={styles.actions}>
-        <Button
-          label="Clear"
-          variant="secondary"
-          onPress={() => {
-            setText("");
-            setDebounced("");
-          }}
-        />
-      </View>
+      <Field
+        label="Where"
+        value={text}
+        onChangeText={(value) => {
+          setText(value);
+          if (!value) setDebounced("");
+        }}
+        autoCapitalize="words"
+        autoCorrect={false}
+        placeholder="Shivaji Park, Dadar"
+        clearable
+      />
       {suggestions.isFetching ? <Text style={styles.note}>Looking up places</Text> : null}
       {suggestions.isError || suggestions.data?.provider === "unavailable" ? (
         <Text style={styles.note}>Place search is unavailable right now. Check your connection and try again.</Text>
@@ -162,7 +162,6 @@ export default function SearchScreen() {
 }
 
 const styles = StyleSheet.create({
-  actions: { gap: layout.tight },
   note: { color: colors.muted, fontFamily: fonts.regular, fontSize: 14 },
   row: { minHeight: layout.row, flexDirection: "row", alignItems: "center", gap: 12 },
   recentRow: { minHeight: layout.row, flexDirection: "row", alignItems: "center", gap: 12 },

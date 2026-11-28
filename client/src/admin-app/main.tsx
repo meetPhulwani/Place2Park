@@ -11,6 +11,7 @@ import { consoleApi } from "@/services/console-api";
 const AdminDashboardPage = lazyRoute(() => import("@/pages/admin/dashboard"));
 const AdminUsersPage = lazyRoute(() => import("@/pages/admin/users"));
 const AdminListingsPage = lazyRoute(() => import("@/pages/admin/listings"));
+const AdminListingReviewPage = lazyRoute(() => import("@/pages/admin/listing-review"));
 const AdminBookingsPage = lazyRoute(() => import("@/pages/admin/bookings"));
 const AdminPaymentsPage = lazyRoute(() => import("@/pages/admin/payments"));
 const AdminReportsPage = lazyRoute(() => import("@/pages/admin/reports"));
@@ -44,6 +45,7 @@ ReactDOM.createRoot(document.getElementById("root")!).render(
           <Route path="/" element={<AdminDashboardPage />} />
           <Route path="/users" element={<AdminUsersPage />} />
           <Route path="/listings" element={<AdminListingsPage />} />
+          <Route path="/listings/:id" element={<AdminListingReviewPage />} />
           <Route path="/bookings" element={<AdminBookingsPage />} />
           <Route path="/payments" element={<AdminPaymentsPage />} />
           <Route path="/payouts" element={<AdminPayoutsPage />} />

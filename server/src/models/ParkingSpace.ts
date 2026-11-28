@@ -27,6 +27,11 @@ const parkingSpaceSchema = new Schema(
     description: { type: String, default: "", maxlength: 2000 },
     status: { type: String, enum: SPACE_STATUSES, default: "DRAFT", index: true },
     verified: { type: Boolean, default: false },
+    /** Set when a Super Admin rejects; cleared on resubmit or approve. */
+    rejectionReason: { type: String, default: "", maxlength: 500 },
+    reviewedAt: { type: Date },
+    reviewedByAdminId: { type: String, default: "" },
+    reviewedByAdminEmail: { type: String, default: "" },
     isDemo: { type: Boolean, default: false },
 
     propertyType: { type: String, enum: PROPERTY_TYPES, default: "INDIVIDUAL" },

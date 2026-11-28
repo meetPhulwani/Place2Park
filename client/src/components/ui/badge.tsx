@@ -63,9 +63,9 @@ const spaceStatusVariant: Record<string, keyof typeof styles> = {
 export function SpaceStatusBadge({ status }: { status: string }) {
   const labels: Record<string, string> = {
     DRAFT: "Draft",
-    PENDING_REVIEW: "In review",
+    PENDING_REVIEW: "Pending Verification",
     VERIFIED: "Verified",
-    ACTIVE: "Active",
+    ACTIVE: "Published",
     PAUSED: "Paused",
     REJECTED: "Rejected",
     HIDDEN: "Hidden",

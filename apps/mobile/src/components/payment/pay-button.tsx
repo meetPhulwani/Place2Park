@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { router, type Href } from "expo-router";
@@ -37,12 +37,12 @@ export function PayButton({
   const navigated = useRef(false);
   const user = state.status === "signed-in" ? state.user : null;
 
-  function goToBookingDetails() {
+  const goToBookingDetails = useCallback(() => {
     if (navigated.current) return;
     navigated.current = true;
     setShowSuccessScreen(false);
     router.replace({ pathname: "/(app)/booking/[id]", params: { id: bookingId } } as unknown as Href);
-  }
+  }, [bookingId]);
 
   useEffect(() => {
     if (!showSuccessScreen) return;
@@ -50,8 +50,7 @@ export function PayButton({
       goToBookingDetails();
     }, SUCCESS_AUTO_NAV_MS);
     return () => clearTimeout(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- navigate once when success opens
-  }, [showSuccessScreen, bookingId]);
+  }, [showSuccessScreen, goToBookingDetails]);
 
   async function startCheckout(renewOrder = false) {
     if (lock.current) return;
@@ -77,6 +76,8 @@ export function PayButton({
     if (event.type !== "success") {
       lock.current = false;
       setBusy(false);
+      setSuccess(false);
+      setShowSuccessScreen(false);
       if (event.type === "dismissed") {
         setMessage("Checkout closed. Your reservation is still unpaid.");
       } else {
@@ -89,9 +90,11 @@ export function PayButton({
       const outcome = verificationOutcome(verified);
       if (outcome === "refunded") {
         setSuccess(false);
+        setShowSuccessScreen(false);
         setMessage(verificationMessage(outcome));
         return;
       }
+      // Success UI only after backend verifyPayment confirms (including already_paid).
       setSuccess(true);
       setMessage(null);
       setShowSuccessScreen(true);
@@ -123,7 +126,7 @@ export function PayButton({
           onEvent={(event) => void onEvent(event)}
         />
       ) : null}
-      <Modal visible={showSuccessScreen} animationType="fade" onRequestClose={goToBookingDetails}>
+      <Modal visible={showSuccessScreen} animationType="fade" onRequestClose={goToBookingDetails} statusBarTranslucent>
         <View style={[styles.successFill, { paddingTop: insets.top + layout.gap, paddingBottom: insets.bottom + layout.gap }]}>
           <Text style={styles.successTitle}>Payment successful</Text>
           <Text style={styles.successBody}>

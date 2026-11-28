@@ -21,9 +21,11 @@ function newSessionToken() {
 export function ExploreSearch({
   selectedLabel = "",
   onSelectPlace,
+  onClearPlace,
 }: {
   selectedLabel?: string;
   onSelectPlace: (place: ExplorePlace) => void;
+  onClearPlace?: () => void;
 }) {
   const api = useApiClient();
   const [draft, setDraft] = useState("");
@@ -33,8 +35,21 @@ export function ExploreSearch({
   const [resolvingId, setResolvingId] = useState<string | null>(null);
   const [resolveError, setResolveError] = useState<string | null>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const focusInput = useRef<(() => void) | null>(null);
   const sessionToken = useRef(newSessionToken());
   const text = focused ? draft : selectedLabel;
+  const showClear = text.length > 0;
+
+  function clearSearch() {
+    if (blurTimer.current) clearTimeout(blurTimer.current);
+    setDraft("");
+    setDebounced("");
+    setResolveError(null);
+    setFocused(true);
+    sessionToken.current = newSessionToken();
+    onClearPlace?.();
+    requestAnimationFrame(() => focusInput.current?.());
+  }
 
   useEffect(() => {
     void hydrateRecentPlaces().then(setRecent);
@@ -123,6 +138,9 @@ export function ExploreSearch({
       <View style={[styles.field, focused && styles.fieldFocused]}>
         <Search color={colors.charcoal} size={18} strokeWidth={2} />
         <TextInput
+          ref={(node) => {
+            focusInput.current = node ? () => node.focus() : null;
+          }}
           accessibilityLabel="Search a destination"
           value={text}
           onChangeText={(value) => {
@@ -147,16 +165,12 @@ export function ExploreSearch({
           returnKeyType="search"
           style={styles.input}
         />
-        {focused && draft.length > 0 ? (
+        {showClear ? (
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Clear search"
             hitSlop={8}
-            onPress={() => {
-              setDraft("");
-              setDebounced("");
-              setResolveError(null);
-            }}
+            onPress={clearSearch}
           >
             <X color={colors.muted} size={18} strokeWidth={2} />
           </Pressable>
