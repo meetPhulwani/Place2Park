@@ -1,43 +1,27 @@
-import { useEffect, useRef } from "react";
+import { useRef } from "react";
 import { Linking, Modal, StyleSheet, Text, View } from "react-native";
 import { WebView, type WebViewMessageEvent, type WebViewNavigation } from "react-native-webview";
 import type { PaymentOrder } from "../../lib/payments";
-import {
-  buildCheckoutOptions,
-  QR_POLL_INTERVAL_MS,
-  QR_POLL_MAX_ATTEMPTS,
-  type CheckoutPaymentMode,
-  type CheckoutPrefill,
-} from "../../lib/razorpay-checkout-options";
-import { isUpiDeepLink, type RazorpayUpiAppCode } from "../../lib/upi-apps";
+import { buildCheckoutOptions, type CheckoutPrefill } from "../../lib/razorpay-checkout-options";
+import { isUpiDeepLink } from "../../lib/upi-apps";
 import { colors, fonts, layout } from "../../constants/theme";
 import { formatInr } from "../../lib/money";
 
 export type CheckoutEvent =
   | { type: "success"; razorpayOrderId: string; razorpayPaymentId: string; razorpaySignature: string }
   | { type: "dismissed" }
-  | { type: "failed"; message: string }
-  | { type: "pending_confirmed" };
+  | { type: "failed"; message: string };
 
 function htmlValue(value: string) {
   return value.replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char] ?? char);
 }
 
-export function checkoutDocument(
-  order: PaymentOrder,
-  prefill: CheckoutPrefill,
-  mode: CheckoutPaymentMode,
-  upiApps: RazorpayUpiAppCode[] = []
-) {
-  const options = JSON.stringify(buildCheckoutOptions(order, prefill, mode, upiApps)).replace(/</g, "\\u003c");
-  const pendingCopy =
-    mode === "upi_qr"
-      ? "Scan the Razorpay QR with your UPI app. Keep this screen open until payment completes."
-      : "Opening your UPI app through Razorpay Checkout.";
+export function checkoutDocument(order: PaymentOrder, prefill: CheckoutPrefill) {
+  const options = JSON.stringify(buildCheckoutOptions(order, prefill)).replace(/</g, "\\u003c");
   return `<!DOCTYPE html><html><head><meta name="viewport" content="width=device-width, initial-scale=1" /></head>
 <body style="margin:0;font-family:-apple-system,BlinkMacSystemFont,Segoe UI,sans-serif;background:#fff;color:#171C26;">
 <div style="padding:20px;">
-  <p style="margin:0 0 8px;font-size:14px;color:#667085;">${htmlValue(pendingCopy)}</p>
+  <p style="margin:0 0 8px;font-size:14px;color:#667085;">Opening Razorpay Checkout. Choose any supported payment method.</p>
   <p style="margin:0;font-size:13px;color:#667085;">Order ${htmlValue(order.orderId)} · ${htmlValue(formatInr(order.amount))}</p>
 </div>
 <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
@@ -61,54 +45,21 @@ catch (error) { window.ReactNativeWebView.postMessage(JSON.stringify({ type: "fa
 export function RazorpayCheckout({
   order,
   prefill,
-  mode,
-  upiApps = [],
   statusLabel = "Payment pending",
   onEvent,
-  onPollStatus,
 }: {
   order: PaymentOrder;
   prefill: CheckoutPrefill;
-  mode: CheckoutPaymentMode;
-  upiApps?: RazorpayUpiAppCode[];
   statusLabel?: string;
   onEvent: (event: CheckoutEvent) => void;
-  /** Optional booking-status poller (used for QR / webhook confirmation). */
-  onPollStatus?: () => Promise<"pending" | "paid" | "failed" | "expired">;
 }) {
   const closed = useRef(false);
-  const attempts = useRef(0);
 
   function emit(event: CheckoutEvent) {
     if (closed.current) return;
     closed.current = true;
     onEvent(event);
   }
-
-  useEffect(() => {
-    if (!onPollStatus) return;
-    const timer = setInterval(() => {
-      if (closed.current) return;
-      attempts.current += 1;
-      if (attempts.current > QR_POLL_MAX_ATTEMPTS) {
-        clearInterval(timer);
-        return;
-      }
-      void onPollStatus().then((status) => {
-        if (status === "paid") emit({ type: "pending_confirmed" });
-        if (status === "failed" || status === "expired") {
-          emit({
-            type: "failed",
-            message:
-              status === "expired"
-                ? "This reservation expired before payment completed."
-                : "Payment failed. Your booking is still unpaid.",
-          });
-        }
-      });
-    }, QR_POLL_INTERVAL_MS);
-    return () => clearInterval(timer);
-  }, [onPollStatus, order.orderId]);
 
   function onMessage(event: WebViewMessageEvent) {
     try {
@@ -140,7 +91,7 @@ export function RazorpayCheckout({
     <Modal animationType="slide" onRequestClose={() => emit({ type: "dismissed" })}>
       <View style={styles.fill}>
         <View style={styles.banner}>
-          <Text style={styles.bannerTitle}>{mode === "upi_qr" ? "Pay using QR code" : "Pay using UPI app"}</Text>
+          <Text style={styles.bannerTitle}>Complete payment</Text>
           <Text style={styles.bannerMeta}>
             {formatInr(order.amount)} · {statusLabel}
           </Text>
@@ -150,7 +101,7 @@ export function RazorpayCheckout({
         </View>
         <WebView
           originWhitelist={["*"]}
-          source={{ html: checkoutDocument(order, prefill, mode, upiApps) }}
+          source={{ html: checkoutDocument(order, prefill) }}
           onMessage={onMessage}
           onError={() => emit({ type: "failed", message: "Razorpay Checkout could not open." })}
           setSupportMultipleWindows
