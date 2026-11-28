@@ -23,6 +23,12 @@ const resendCfg: SmtpAuthConfig = {
   SMTP_PASS: "",
   RESEND_API_KEY: "re_test_secret_should_never_appear",
   EMAIL_FROM: "Place2Park <hello@place2park.app>",
+  // Pin aliases so a developer .env override cannot change assertions.
+  RESEND_TEMPLATE_BOOKING_CONFIRMATION_DRIVER: "booking-confirmation-driver",
+  RESEND_TEMPLATE_NEW_BOOKING_REQUEST_HOST: "new-booking-request-host",
+  RESEND_TEMPLATE_BOOKING_CANCELLED: "booking-cancelled",
+  RESEND_TEMPLATE_BOOKING_REMINDER: "booking-reminder",
+  RESEND_TEMPLATE_PAYMENT_STATUS_UPDATE: "payment-status-update",
 };
 
 describe("paid booking template emails", () => {

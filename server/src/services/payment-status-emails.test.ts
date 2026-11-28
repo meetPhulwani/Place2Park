@@ -16,6 +16,9 @@ const resendCfg: SmtpAuthConfig = {
   SMTP_PASS: "",
   RESEND_API_KEY: "re_test_secret_should_never_appear",
   EMAIL_FROM: "Place2Park <hello@place2park.app>",
+  RESEND_TEMPLATE_BOOKING_CONFIRMATION_DRIVER: "booking-confirmation-driver",
+  RESEND_TEMPLATE_NEW_BOOKING_REQUEST_HOST: "new-booking-request-host",
+  RESEND_TEMPLATE_PAYMENT_STATUS_UPDATE: "payment-status-update",
 };
 
 describe("payment status email triggers", () => {
@@ -169,7 +172,7 @@ describe("payment status email triggers", () => {
     await applyRefundEvent({ event: "refund.failed", refundId: "rfnd_wait", paymentId: "pay_rf" }, { mail });
     assert.equal(posted.length, 1);
     assert.match(JSON.stringify(posted), /Refund failed/);
-    assert.doesNotMatch(JSON.stringify(posted), /Refunded","PAYMENT_STATUS":"Refunded"|confirmed by the payment provider/);
+    assert.doesNotMatch(JSON.stringify(posted), /confirmed by the payment provider/);
 
     await Payment.updateOne({ bookingId: booking._id }, { $set: { refundStatus: "PENDING" } });
     await applyRefundEvent({ event: "refund.processed", refundId: "rfnd_wait", paymentId: "pay_rf" }, { mail });

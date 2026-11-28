@@ -21,6 +21,15 @@ const resendCfg: SmtpAuthConfig = {
   SMTP_PASS: "",
   RESEND_API_KEY: "re_test_secret_should_never_appear",
   EMAIL_FROM: "Place2Park <hello@place2park.app>",
+  // Pin contract aliases so a local .env (e.g. parking-confirmation) cannot change assertions.
+  RESEND_TEMPLATE_EMAIL_VERIFICATION: DEFAULT_RESEND_TEMPLATES.emailVerification,
+  RESEND_TEMPLATE_WELCOME: DEFAULT_RESEND_TEMPLATES.welcome,
+  RESEND_TEMPLATE_PASSWORD_RESET: DEFAULT_RESEND_TEMPLATES.passwordReset,
+  RESEND_TEMPLATE_BOOKING_CONFIRMATION_DRIVER: DEFAULT_RESEND_TEMPLATES.bookingConfirmationDriver,
+  RESEND_TEMPLATE_NEW_BOOKING_REQUEST_HOST: DEFAULT_RESEND_TEMPLATES.newBookingRequestHost,
+  RESEND_TEMPLATE_BOOKING_CANCELLED: DEFAULT_RESEND_TEMPLATES.bookingCancelled,
+  RESEND_TEMPLATE_BOOKING_REMINDER: DEFAULT_RESEND_TEMPLATES.bookingReminder,
+  RESEND_TEMPLATE_PAYMENT_STATUS_UPDATE: DEFAULT_RESEND_TEMPLATES.paymentStatusUpdate,
 };
 
 function jsonResponse(status: number, body: unknown): Response {
@@ -33,16 +42,44 @@ function jsonResponse(status: number, body: unknown): Response {
 
 describe("Resend template registry", () => {
   it("defaults to the published verification UUID and alias templates", () => {
-    const bare = { SMTP_HOST: "", SMTP_PORT: 0, SMTP_USER: "", SMTP_PASS: "" };
-    assert.equal(resolveResendTemplateId("emailVerification", bare), DEFAULT_RESEND_TEMPLATES.emailVerification);
     assert.equal(DEFAULT_RESEND_TEMPLATES.emailVerification, "e0b754c8-b34f-411f-88f2-831bc9b24daf");
-    assert.equal(resolveResendTemplateId("welcome", bare), "welcome-email");
-    assert.equal(resolveResendTemplateId("passwordReset", bare), "password-reset");
-    assert.equal(resolveResendTemplateId("bookingConfirmationDriver", bare), "booking-confirmation-driver");
-    assert.equal(resolveResendTemplateId("newBookingRequestHost", bare), "new-booking-request-host");
-    assert.equal(resolveResendTemplateId("bookingCancelled", bare), "booking-cancelled");
-    assert.equal(resolveResendTemplateId("bookingReminder", bare), "booking-reminder");
-    assert.equal(resolveResendTemplateId("paymentStatusUpdate", bare), "payment-status-update");
+    assert.equal(DEFAULT_RESEND_TEMPLATES.welcome, "welcome-email");
+    assert.equal(DEFAULT_RESEND_TEMPLATES.passwordReset, "password-reset");
+    assert.equal(DEFAULT_RESEND_TEMPLATES.bookingConfirmationDriver, "booking-confirmation-driver");
+    assert.equal(DEFAULT_RESEND_TEMPLATES.newBookingRequestHost, "new-booking-request-host");
+    assert.equal(DEFAULT_RESEND_TEMPLATES.bookingCancelled, "booking-cancelled");
+    assert.equal(DEFAULT_RESEND_TEMPLATES.bookingReminder, "booking-reminder");
+    assert.equal(DEFAULT_RESEND_TEMPLATES.paymentStatusUpdate, "payment-status-update");
+
+    // Isolate from a developer .env that may map different Resend aliases.
+    const overrideKeys = [
+      "RESEND_TEMPLATE_EMAIL_VERIFICATION",
+      "RESEND_TEMPLATE_WELCOME",
+      "RESEND_TEMPLATE_PASSWORD_RESET",
+      "RESEND_TEMPLATE_BOOKING_CONFIRMATION_DRIVER",
+      "RESEND_TEMPLATE_NEW_BOOKING_REQUEST_HOST",
+      "RESEND_TEMPLATE_BOOKING_CANCELLED",
+      "RESEND_TEMPLATE_BOOKING_REMINDER",
+      "RESEND_TEMPLATE_PAYMENT_STATUS_UPDATE",
+    ] as const;
+    const saved = Object.fromEntries(overrideKeys.map((key) => [key, process.env[key]]));
+    for (const key of overrideKeys) delete process.env[key];
+    try {
+      const bare = { SMTP_HOST: "", SMTP_PORT: 0, SMTP_USER: "", SMTP_PASS: "" };
+      assert.equal(resolveResendTemplateId("emailVerification", bare), DEFAULT_RESEND_TEMPLATES.emailVerification);
+      assert.equal(resolveResendTemplateId("welcome", bare), "welcome-email");
+      assert.equal(resolveResendTemplateId("passwordReset", bare), "password-reset");
+      assert.equal(resolveResendTemplateId("bookingConfirmationDriver", bare), "booking-confirmation-driver");
+      assert.equal(resolveResendTemplateId("newBookingRequestHost", bare), "new-booking-request-host");
+      assert.equal(resolveResendTemplateId("bookingCancelled", bare), "booking-cancelled");
+      assert.equal(resolveResendTemplateId("bookingReminder", bare), "booking-reminder");
+      assert.equal(resolveResendTemplateId("paymentStatusUpdate", bare), "payment-status-update");
+    } finally {
+      for (const key of overrideKeys) {
+        if (saved[key] === undefined) delete process.env[key];
+        else process.env[key] = saved[key];
+      }
+    }
   });
 
   it("allows env overrides and treats an explicit empty override as disabled", () => {

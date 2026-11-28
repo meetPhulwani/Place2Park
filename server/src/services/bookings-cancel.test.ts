@@ -363,6 +363,8 @@ describe("cancelBooking Razorpay refunds", () => {
           SMTP_PASS: "",
           RESEND_API_KEY: "re_test_secret_should_never_appear",
           EMAIL_FROM: "Place2Park <hello@place2park.app>",
+          RESEND_TEMPLATE_BOOKING_CANCELLED: "booking-cancelled",
+          RESEND_TEMPLATE_PAYMENT_STATUS_UPDATE: "payment-status-update",
         },
         isProd: true,
         fetch: async (_url, init) => {
@@ -422,6 +424,8 @@ describe("cancelBooking Razorpay refunds", () => {
           SMTP_PASS: "",
           RESEND_API_KEY: "re_test_secret_should_never_appear",
           EMAIL_FROM: "Place2Park <hello@place2park.app>",
+          RESEND_TEMPLATE_BOOKING_CANCELLED: "booking-cancelled",
+          RESEND_TEMPLATE_PAYMENT_STATUS_UPDATE: "payment-status-update",
         },
         isProd: true,
         fetch: async () => {
@@ -458,6 +462,7 @@ describe("cancelBooking Razorpay refunds", () => {
         SMTP_PASS: "",
         RESEND_API_KEY: "re_test_secret_should_never_appear",
         EMAIL_FROM: "Place2Park <hello@place2park.app>",
+        RESEND_TEMPLATE_PAYMENT_STATUS_UPDATE: "payment-status-update",
       },
       isProd: true,
       fetch: async (_url: string, init: RequestInit) => {
