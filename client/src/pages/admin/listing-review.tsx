@@ -174,7 +174,6 @@ export default function AdminListingReviewPage() {
           <h1 className="font-display text-3xl font-bold tracking-tight text-[#111827]">{listing.title}</h1>
           <div className="flex flex-wrap items-center gap-2">
             <SpaceStatusBadge status={listing.status} />
-            {listing.verified ? <Badge variant="brand">Verified</Badge> : null}
             {listing.openReports ? <Badge variant="danger">{listing.openReports} open reports</Badge> : null}
           </div>
           <p className="text-sm text-slate-500">

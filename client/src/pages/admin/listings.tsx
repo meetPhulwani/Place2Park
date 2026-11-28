@@ -115,7 +115,6 @@ export default function AdminListingsPage() {
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate text-[15px] font-semibold text-slate-900">{l.title}</span>
                   <SpaceStatusBadge status={l.status} />
-                  {l.verified ? <Badge variant="brand">Verified flag</Badge> : null}
                   {l.openReports > 0 && (
                     <Badge variant="danger">
                       {l.openReports} open report{l.openReports > 1 ? "s" : ""}
